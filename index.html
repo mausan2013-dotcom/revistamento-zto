@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.42';
+const VERSAO = '2.43';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1835,6 +1835,7 @@ function telaInicio() {
 }
 function render() {
   if (!DB.me) return;
+  virouODia();
   $('barra-prog').hidden = !ehProg(); $('barra-prog').innerHTML = barraProg();
   const t = T(), n = minhaEqN();
   const quem = { sup: ['Turno ' + t + ' · ' + liderDe(t), 'Líder' + (servicoDe(t) ? ' · ' + rotServico(servicoDe(t)) : ' · fora do horário de serviço')],
@@ -5581,6 +5582,14 @@ async function entrar() {
   }
   if (!S.novo) S.novo = novoVazio();
   render(); processarFila();
+}
+// app aberto de um dia para o outro: filtros "até hoje" (Atrasos, Notas fechadas, Câmeras) e o mês do Indicadores avançam junto com o calendário
+let DIA_ATUAL = isoData(new Date());
+function virouODia() {
+  const h = isoData(new Date()), ant = DIA_ATUAL; if (h === ant) return;
+  DIA_ATUAL = h;
+  [AT, NF, CAM].forEach(o => { if (o.ate === ant) { if (o.de === ant) o.de = h; o.ate = h; } });
+  if (F.per === 'mes:' + ant.slice(0, 7)) F.per = 'mes:' + h.slice(0, 7);
 }
 async function atualizar(forcar) {
   if (!DB.me || !DB.carregado || document.hidden || OFFLINE) return;
