@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.50';
+const VERSAO = '2.51';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1798,11 +1798,11 @@ const ABAS = {
   sup: [['turno', 'Turno'], ['novo', 'Novo trem'], ['equipes', 'Equipes'], ['tecvisao', 'Visão do técnico'], ['gestao', 'Gestão da equipe'], ['apont', 'Apontamentos'], ['histvg', 'Histórico do vagão'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   esp: [['validacao', 'Validação'], ['tecvisao', 'Visão do técnico'], ['planos', 'Planos especiais'], ['relplanos', 'Relatório de planos'], ['validados', 'Validados'], ['itens', 'Itens validados'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   tec: [['meu', 'Meu turno'], ['apont', 'Apontamentos'], ['notas', 'Notas Abertas SAP']],
-  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
-  pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard']],
+  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
+  pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção']],
   vis: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos']],
-  cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camescala', 'Escala']],
-  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camescala', 'Escala e turmas']]
+  cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
+  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']]
 };
 // apagar trem: programador, ou o líder (supervisor) nos trens do próprio turno
 const podeApagar = t => ehProg() || (DB.me?.perfil === 'supervisor' && t.turno === DB.me.turno);
@@ -1831,7 +1831,7 @@ const MOD_INFO = {
   aderencia: ['🎯', 'Aderência à revista'], tabela: ['🗒', 'Tabela operacional completa'], naorev: ['🚫', 'Vagões que não foram revisados'],
   materiais: ['🔩', 'Materiais consumidos e vagões'], sugestoes: ['💡', 'Sugestões enviadas pelo time'], cadastros: ['⚙️', 'Cadastros e configurações'],
   camnovo: ['📷', 'Registrar apontamento do Portal de Câmeras'], cammeus: ['🗃', 'Ocorrências lançadas por você'], camhist: ['🎞', 'Histórico de ocorrências das câmeras'],
-  camdash: ['📺', 'Dashboard do Portal de Câmeras'], camescala: ['🗓', 'Escala e turmas das câmeras']
+  camdash: ['📺', 'Dashboard do Portal de Câmeras'], camescala: ['🗓', 'Escala e turmas das câmeras'], camtrem: ['🚫', 'Trens que o Portal de Câmeras não inspecionou, com alerta ao líder']
 };
 function telaInicio() {
   const nome = DB.me.nome.split(' ')[0], mods = ABAS[S.papel];
@@ -2007,7 +2007,7 @@ function cardTrem(t) {
     return `<div class="dupla-linha"><div><span class="nome">Equipe ${d.n}</span>${extra ? ' <span class="tag info">faixa extra</span>' : ''} <span class="small muted">${esc(nomesEquipe(d.membros))}</span><br><span class="small muted">${t.posFicha ? 'Posições' : 'Vagões'} ${posF(t, d.ini)} a ${posF(t, d.fim)}${d.comeco > d.ini ? ` (começou na ${posF(t, d.comeco)})` : ''} · ${p.n}/${p.total}${p.int ? ` · ${p.int} c/ intervenção` : ''}${p.oc ? ` · <b style="color:var(--bad)">${p.oc} ocorrência(s)</b>` : ''}${txApoio ? `<br><b style="color:var(--info)">${txApoio}</b>` : ''}</span></div><div>${st}${t.status === 'andamento' && !d.termino ? ` <button class="btn sm" data-act="editar-eq" data-id="${t.id}" data-i="${i}" title="Trocar integrantes só neste trem">✏ Editar</button>` : ''}${t.status === 'andamento' && d.termino && !retirada && doTurnoD ? ` <button class="btn sm" data-act="reabrir-bloco" data-id="${t.id}" data-i="${i}" title="O técnico encerrou por engano? Reabre o bloco no celular da equipe, com a mesma faixa e os registros">↩ Reabrir bloco</button>` : ''}</div>${barra(p.n / p.total * 100)}${retirada && t.status === 'andamento' && doTurnoD && pendR ? `<button class="btn sm reaplicar" data-act="reaplicar-eq" data-id="${t.id}" data-i="${i}" title="Retirou por engano? Devolve os vagões que faltam para esta equipe">↩ Reaplicar a Equipe ${d.n} · ${pendR} vagão(ões) voltam para ela</button>` : ''}</div>`; }).join('');
   return `<div class="card">
     <h2>${(k => k >= 0 ? `<span class="fila-n pequeno">${k + 1}º</span>` : '')(filaTurno(t.turno).indexOf(t))} Trem ${esc(t.prefixo)} ${t.naoEnviado ? '<span class="tag warn">⏳ ainda não está no sistema</span>' : ''}<span class="dir">${esc(t.linha)}</span></h2>
-    <div class="os-linha">${t.os ? `<span class="os-tag">OS <b>${esc(t.os)}</b></span>` : '<span class="small muted">OS não informada</span>'}<button class="btn sm" data-act="editar-os" data-id="${t.id}">✏ ${t.os ? 'Corrigir' : 'Informar'} OS</button></div>
+    <div class="os-linha">${t.os ? `<span class="os-tag">OS <b>${esc(t.os)}</b></span>` : '<span class="small muted">OS não informada</span>'}<button class="btn sm" data-act="editar-os" data-id="${t.id}">✏ ${t.os ? 'Corrigir' : 'Informar'} OS</button></div>${(a => a ? alcFaixa(a, t) : '')((alcGarantir(), alcDoTrem(t)))}
     <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px"><span class="grande">${Math.round(pct)}%</span><span class="muted small">inspecionado · ${ins} de ${t.vagoes.length} vagões${t.desvios.length ? ` · desvio ${dur(tempoDesvio(t))}` : ''}${(n => n ? ` · <b style="color:var(--info)">📋 ${n} com plano especial</b>` : '')(t.vagoes.filter(c => planosPend(c).length).length)}</span></div>
     ${barra(pct)}
     ${(rs => rs.length ? `<details class="restr-card"><summary><b>⚠ ${rs.length} vagão(ões) com restrição na ficha</b></summary><ul>${rs.map(([c, x]) => `<li>pos. ${esc(String(x.pos ?? '–'))} · <b>${esc(c)}</b> · ${esc(x.motivo)}${x.data ? ` <span class="muted">(desde ${esc(x.data)})</span>` : ''}</li>`).join('')}</ul></details>` : '')(Object.entries(t.restr || {}).sort((a, b) => (a[1].pos || 0) - (b[1].pos || 0)))}
@@ -2185,6 +2185,7 @@ function supTurno() {
   eventos.sort((a, b) => b.h.localeCompare(a.h));
   const v = validadorDe(tt);
   return `<div class="faixa-turno"><h2>Turno ${tt}${servicoDe(tt) ? ' · ' + rotServico(servicoDe(tt)) : ''} · ${esc(liderDe(tt))}</h2><span class="muted">${dataBR(deISO(dataOp()))}/${dataOp().slice(0, 4)} · ${ativos(tt).length} técnicos em ${EQ(tt).length} equipes${S.backup ? ' · backup: ' + esc(S.backup) : ''}</span></div>
+  ${alcBlocoTurno(meus)}
   ${!validadoresDe(tt).length ? `<div class="alerta"><span>⚠ <b>Turno ${tt} sem validador técnico.</b> Os apontamentos ficam aguardando validação. Peça ao programador para cadastrar uma cobertura em Cadastros.</span></div>` : ''}
   ${(() => { const n = qdFaltas(qdDados(dataOp(), tt)).length; return n ? `<p class="nota">📋 O <b>quadro do turno</b> ainda tem ${n} campo(s) obrigatório(s) sem preencher. Ele vai junto com o fechamento do turno.</p>` : ''; })()}
   ${!S.eqSalvo[tt] ? `<p class="nota">As equipes de hoje ainda não foram confirmadas. <button class="btn sm" data-act="aba" data-v="equipes">Montar equipes →</button></p>` : ''}
@@ -2215,7 +2216,7 @@ function supNovo() {
     <div class="card"><h2>1 · Dados do trem</h2>
       <div class="linha-campos">
         <label class="campo">Prefixo<input data-act="novo-campo" data-k="prefixo" value="${esc(N.prefixo)}" placeholder="Ex.: D77"></label>
-        <label class="campo">OS do trem<input data-act="novo-campo" data-k="os" value="${esc(N.os || '')}" inputmode="numeric" placeholder="lida da ficha"></label>
+        <label class="campo">OS do trem<input data-act="novo-campo" data-k="os" value="${esc(N.os || '')}" inputmode="numeric" placeholder="lida da ficha"></label>${(a => a ? alcFaixa(a, { prefixo: N.prefixo || a.prefixo || '–' }) : '')((alcGarantir(), osDig(N.os) && alcPend().find(x => x.os === osDig(N.os))))}
       </div>
       <label class="upload ${N.lendo ? 'lendo' : ''}"><input type="file" accept="application/pdf,.pdf" data-act="ficha-pdf">
         <span class="ic">📄</span><span><b>${N.lendo ? 'Lendo a ficha…' : N.fichaNome ? 'Trocar ficha do trem' : 'Enviar ficha do trem (PDF)'}</b><br><span class="small muted">${N.fichaNome ? esc(N.fichaNome) : 'O PDF de impressão do trem. Locomotivas (mais de 4 eixos) são ignoradas.'}</span></span></label>
@@ -5403,6 +5404,68 @@ function camCardNaoLocalizado(l) {
     ${camQuadro('Por trem', m, base, a => a.trem_prefixo || a.prefixo || 'Sem trem', { col: 'Trem' })}
     <button class="btn" style="margin-top:12px" data-act="cam-grupo-csv" data-v="ret_nao_localizado">⬇ Planilha dos casos</button></div>`;
 }
+// ---------- v2.51: trem não inspecionado pelo Portal de Câmeras (chave = OS do trem, porque o prefixo pode mudar) ----------
+// A equipe de câmeras sinaliza a OS com o motivo; o líder do turno vê o alerta na ficha do trem e na tela do turno e dá ciência (SQL 55).
+const ALC = { lista: [], em: 0, carregando: false, falhou: 0, form: { os: '', prefixo: '', motivo: '', obs: '' }, salvando: false };
+const ALC_MOT = { sem_imagem: 'Sem imagem / câmera fora do ar', fora_cobertura: 'Trem passou fora da cobertura', sem_visibilidade: 'Sem visibilidade (noite, chuva, neblina)', sem_equipe: 'Falta de equipe no Portal', outro: 'Outro (explique na observação)' };
+const osDig = s => String(s || '').replace(/\D/g, '');
+const alcLe = () => ['supervisor', 'especializado', 'programador', 'pcm', 'visualizador', 'camera', 'camera_sup'].includes(DB.me?.perfil);
+const alcDaCiente = () => ['supervisor', 'especializado', 'programador'].includes(DB.me?.perfil);
+async function alcCarregar() {
+  if (DEMO || OFFLINE || ALC.carregando || !alcLe()) return;
+  ALC.carregando = true;
+  try {
+    const { data, error } = await sb.from('cam_trens_sem_portal').select('id,os,prefixo,motivo,obs,por,criado_em,ciente_por,ciente_em,ciente_obs').gte('criado_em', new Date(Date.now() - 30 * 864e5).toISOString()).order('criado_em', { ascending: false }).order('id').limit(500);
+    if (error) throw error;
+    ALC.lista = data || []; ALC.em = Date.now(); ALC.falhou = 0;
+  } catch (e) { ALC.falhou = Date.now(); }
+  ALC.carregando = false;
+}
+function alcGarantir() {
+  if (DEMO || OFFLINE || !alcLe() || ALC.carregando || Date.now() - ALC.em < 60e3 || Date.now() - ALC.falhou < 10 * 60e3) return;
+  ALC.em = Date.now() - 50e3;                           // evita disparar de novo antes do retorno
+  setTimeout(async () => { const antes = ALC.lista.length; await alcCarregar(); if (ALC.lista.length !== antes && !digitando()) render(); });
+}
+const alcPend = () => ALC.lista.filter(a => !a.ciente_em && Date.now() - Date.parse(a.criado_em) < 5 * 864e5);   // alerta vale por 5 dias
+// o trem da ficha pela OS; sem OS na ficha, tenta o prefixo informado pelo Portal (e a faixa avisa para conferir)
+const alcDoTrem = t => { const o = osDig(t.os), p = alcPend(); return (o && p.find(a => a.os === o)) || (!o && t.prefixo && p.find(a => a.prefixo && a.prefixo === String(t.prefixo).toUpperCase().trim())) || null; };
+function alcFaixa(a, t) {
+  const quem = a.por ? C(a.por).nome : 'Portal de Câmeras', semOs = t && t.id && !osDig(t.os);
+  return `<div class="alerta" style="align-items:flex-start"><span>📷 <b>${t ? 'Trem ' + esc(t.prefixo) + ' · ' : ''}OS ${esc(a.os)}${!t && a.prefixo ? ' (prefixo ' + esc(a.prefixo) + ')' : ''}: o Portal de Câmeras não inspecionou este trem.</b>
+    Motivo: ${esc(ALC_MOT[a.motivo] || a.motivo)}${a.obs ? ' · “' + esc(a.obs) + '”' : ''}.
+    ${t ? 'Reforce a revista, dando atenção ao que as câmeras costumam apontar (sapata, engate, mangueira, torneira, descarga).' : 'A ficha ainda não foi lançada: o alerta aparece de novo no trem quando ela rodar.'}
+    ${semOs ? '<br><b>A ficha está sem OS:</b> confira se é o mesmo trem e informe a OS.' : ''}
+    <span class="small">Sinalizado por ${esc(quem)} · ${quandoCam(a.criado_em)}</span></span>
+    ${alcDaCiente() ? `<button class="btn sm" data-act="alc-ciente" data-id="${a.id}">✔ Ciente</button>` : ''}</div>`;
+}
+function alcBlocoTurno(meus) {
+  alcGarantir();
+  const p = alcPend(); if (!p.length) return '';
+  const casados = new Map(); DB.trens.forEach(t => { const a = alcDoTrem(t); if (a && !casados.has(a.id)) casados.set(a.id, t); });
+  const dosMeus = meus.map(t => [alcDoTrem(t), t]).filter(([a]) => a);
+  const soltos = p.filter(a => !casados.has(a.id));
+  return dosMeus.map(([a, t]) => alcFaixa(a, t)).join('') + soltos.map(a => alcFaixa(a, null)).join('');
+}
+const alcFormOk = () => { const f = ALC.form; return /^\d{4,12}$/.test(osDig(f.os)) && !!f.motivo && (f.motivo !== 'outro' || f.obs.trim().length >= 5); };
+function camTrem() {
+  if (!['camera', 'camera_sup', 'programador', 'pcm'].includes(DB.me?.perfil)) return '<div class="card muted">Só a equipe de câmeras sinaliza.</div>';
+  alcGarantir();
+  const f = ALC.form, l = ALC.lista.slice(0, 60), pode = a => !a.ciente_em && (ehProg() || DB.me.perfil === 'camera_sup' || a.por === DB.me.id);
+  return `<div class="grid"><div class="card larga"><h2>Sinalizar trem não inspecionado pelo Portal <span class="dir">${esc(DB.me.nome)}</span></h2>
+    <p class="small muted" style="margin:0 0 8px">Use quando um trem passou e o Portal de Câmeras <b>não conseguiu inspecionar</b>. O alerta vai para o líder do turno: aparece na ficha do trem (pela <b>OS</b>, que não muda mesmo se o prefixo mudar) e na tela do turno, até ele dar ciência.</p>
+    <div class="linha-campos">
+      <label class="campo">OS do trem *<input data-af="os" value="${esc(f.os)}" inputmode="numeric" placeholder="número da OS" autocomplete="off"></label>
+      <label class="campo">Prefixo (informativo)<input data-af="prefixo" value="${esc(f.prefixo)}" placeholder="ex.: G99" autocapitalize="characters" autocomplete="off"></label>
+      <label class="campo">Motivo *<select data-af="motivo"><option value="">Escolha…</option>${Object.entries(ALC_MOT).map(([k, v]) => `<option value="${k}" ${f.motivo === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    </div>
+    <label class="campo">Observação${f.motivo === 'outro' ? ' *' : ' (opcional)'}<input data-af="obs" value="${esc(f.obs)}" placeholder="ex.: câmera 3 sem sinal das 02h às 04h" autocomplete="off"></label>
+    <button class="btn primary big" id="alc-salvar" data-act="alc-salvar" ${alcFormOk() && !ALC.salvando ? '' : 'disabled'}>${ALC.salvando ? 'Enviando…' : '🚫 Sinalizar trem'}</button></div>
+  <div class="card larga"><h2>Trens sinalizados <span class="dir">últimos 30 dias · ${l.length}</span></h2>
+    ${l.length ? `<div class="rolagem alto"><table class="tabela compacta"><thead><tr><th>OS</th><th>Prefixo</th><th>Motivo</th><th>Sinalizado por</th><th>Quando</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${l.map(a => `<tr><td><b>${esc(a.os)}</b></td><td>${esc(a.prefixo || '–')}</td><td class="small">${esc(ALC_MOT[a.motivo] || a.motivo)}${a.obs ? '<br><span class="muted">' + esc(a.obs) + '</span>' : ''}</td><td class="small">${a.por ? esc(C(a.por).nome) : '–'}</td><td class="small">${quandoCam(a.criado_em)}</td>
+      <td class="small">${a.ciente_em ? `<span class="tag ok">Líder ciente</span><br>${a.ciente_por ? esc(C(a.ciente_por).nome) + ' · ' : ''}${quandoCam(a.ciente_em)}` : '<span class="tag warn">Aguardando ciência</span>'}</td>
+      <td>${pode(a) ? `<button class="btn sm" data-act="alc-remover" data-id="${a.id}">Remover</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhum trem sinalizado nos últimos 30 dias.</p>'}</div></div>`;
+}
 // 5. dashboard: por turma, por assistente, por status e taxa de confirmação
 // v2.01: roscas com o total no miolo, medidor da taxa e funil; toque na fatia ou na legenda abre os vagões
 const COR_CAM_ST = { apontado: 'var(--muted)', enviado: 'var(--s2)', retornado: 'var(--s1)', concluido: 'var(--s3)', expirado: 'var(--s4)' };
@@ -5594,10 +5657,10 @@ const VIEWS = {
   tec: { meu: tecMeu, apont: vistaApont, notas: vistaNotas },
   esp: { histvg: vistaHistVagao, validacao: espValidacao, tecvisao: supVisaoTec, planos: espPlanos, relplanos: espRelPlanos, validados: espValidados, itens: espItens, vagao: progVagao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
   prog: { histvg: vistaHistVagao, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, cadastros: progCadastros },
-  pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash },
+  pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camtrem: camTrem },
   vis: { geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, freio: vistaFreio, retidos: vistaRetidos },
-  cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala },
-  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camescala: camEscala }
+  cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem },
+  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camescala: camEscala, camtrem: camTrem }
 };
 
 // ---------- login, troca de senha, entrada ----------
@@ -6314,6 +6377,21 @@ document.addEventListener('click', async e => {
     case 'cam-st': CAM.f.st = v; CAM.ver = 30; break;
     case 'cam-mais': CAM.ver += 30; break;
     case 'cam-limpar': CAM.f = { st: '', vag: '', por: '', ret: '', turno: '', turma: '' }; CAM.ver = 30; break;
+    case 'alc-salvar': {
+      if (!precisaNuvem() || !alcFormOk() || ALC.salvando) return;
+      const f = ALC.form; ALC.salvando = true; render();
+      const { error } = await sb.rpc('cam_trem_sinalizar', { p_os: osDig(f.os), p_prefixo: f.prefixo || null, p_motivo: f.motivo, p_obs: f.obs || null });
+      ALC.salvando = false;
+      if (error) { toast(/Esta OS já/.test(error.message) ? error.message : 'Não foi possível sinalizar: ' + error.message); render(); return; }
+      ALC.form = { os: '', prefixo: '', motivo: '', obs: '' }; toast('Trem sinalizado. O líder do turno verá o alerta na ficha.'); await alcCarregar(); render(); return;
+    }
+    case 'alc-ciente': case 'alc-remover': {
+      if (!precisaNuvem()) return;
+      const rem = a === 'alc-remover';
+      const { error } = await sb.rpc(rem ? 'cam_trem_remover' : 'cam_trem_ciente', { p_id: el.dataset.id });
+      if (error) { toast(error.message); return; }
+      toast(rem ? 'Sinalização removida' : 'Ciência registrada'); await alcCarregar(); render(); return;
+    }
     case 'cam-buscar': if (!precisaNuvem()) return; toast('Atualizando…'); await camCarregar(true); break;
     case 'cam-csv': camCSV(); return;
     case 'cam-grupo': S.modal = { tipo: 'camgrupo', k: v }; renderModal(); return;
@@ -6459,6 +6537,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'hvg-q') { HVG.q = e.target.value; return; }
   if (e.target.dataset?.qd) { const q = qdDados(dataOp(), T()), p = e.target.dataset.qd.split('.'); let o = q; p.slice(0, -1).forEach(k => o = o[k]);
     o[p[p.length - 1]] = /\.(km)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value; qdSalvar(dataOp(), T()); return; }
+  if (e.target.dataset?.af) { ALC.form[e.target.dataset.af] = e.target.value; const b = $('alc-salvar'); if (b) b.disabled = !alcFormOk() || ALC.salvando; return; }
   if (e.target.dataset?.cf) { CAM.form[e.target.dataset.cf] = e.target.value; if (e.target.dataset.cf === 'vagao') CAM.form.forcar = false; camAtualizaVag(); return; }
   if (e.target.dataset?.nq) { NS.q[e.target.dataset.nq] = e.target.value.trim(); if (e.target.dataset.nq === 'pref') NS.q.trem = ''; return; }
   if (e.target.id === 'retro-busca' && S.modal?.tipo === 'retro') { S.modal.q = e.target.value; $('retro-res').innerHTML = retroLista(S.modal); return; }
