@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.43';
+const VERSAO = '2.44';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1057,7 +1057,7 @@ function juntarNotas(l) {
 const listaNotas = l => l.length > 4 ? l.slice(0, 3).join(', ') + ' e mais ' + (l.length - 3) : l.join(', ');
 const rotNotas = g => g.notas.length > 1 ? `<b>${g.notas.length} notas iguais</b> <span class="muted">(${esc(listaNotas(g.notas))})</span>` : 'nota ' + esc(g.notas[0]);
 const datasNota = g => g.dIni ? dtNota(g.dIni) + (g.dFim !== g.dIni ? ' a ' + dtNota(g.dFim) : '') : '';
-const estadoGrupo = (t, pos, g) => { const e = g.notas.map(n => nbxDe(t, pos, n)); return e.every(x => x && x.f === e[0].f) ? e[0] : null; };
+const estadoGrupo = (t, pos, g) => { const e = g.notas.map(n => nbxDe(t, pos, n)); return e.every(x => x && x.f === e[0].f && (x.f !== true || x.m === e[0].m && x.m)) ? e[0] : null; };   // v2.44: "será fechada" só vale com o motivo escolhido
 const linhasNotas = (l, t, pos) => juntarNotas(l).map(g => `<br><span style="color:var(--info)">📝 <b>${esc(g.grupo)}</b> · ${esc(g.tp || '')} ${datasNota(g)} · ${rotNotas(g)}${t ? ' ' + tagNbx(estadoGrupo(t, pos, g)) : ''}<br><span class="small muted">${esc(g.desc)}</span></span>`).join('');
 // ---------- v2.14: notas SAP que a revista vai fechar (42-notas-fechadas.sql) ----------
 // No cartão do vagão, cada nota da lista combinada com o PCM ganha "Será fechada" / "Fica aberta". Ao encerrar a parte,
@@ -1073,23 +1073,24 @@ async function carregarNotasBaixa() {
   const ids = atuais().map(t => t.id).filter(id => !String(id).startsWith('demo-'));
   if (!ids.length) { NBX.porTrem = {}; nbxSalvar(); return; }
   try {
-    const out = {}, pos = (r, f, por, quando) => ((out[r.trem_id] ||= {})[r.posicao] ||= {})[r.nota] = { f, por, quando };
-    for (let i = 0; i < ids.length; i += 100) (await tudo(() => sb.from('notas_baixa').select('trem_id,posicao,nota,fechar,por,quando').in('trem_id', ids.slice(i, i + 100)).order('id')))
-      .forEach(r => pos(r, r.fechar, r.por ? C(r.por).nome : '', r.quando));
+    const out = {}, pos = (r, f, por, quando, m) => ((out[r.trem_id] ||= {})[r.posicao] ||= {})[r.nota] = { f, por, quando, m: f ? m || null : null };
+    for (let i = 0; i < ids.length; i += 100) (await tudo(() => sb.from('notas_baixa').select('trem_id,posicao,nota,fechar,motivo_fechar,por,quando').in('trem_id', ids.slice(i, i + 100)).order('id')))
+      .forEach(r => pos(r, r.fechar, r.por ? C(r.por).nome : '', r.quando, r.motivo_fechar));
     [...REJ, ...FILA].filter(o => o.tabela === 'notas_baixa').forEach(o => [].concat(o.dados).forEach(x => {   // resposta ainda no aparelho vale mais
-      if (!(o.ignorar && ((out[x.trem_id] || {})[x.posicao] || {})[x.nota])) pos(x, x.fechar, DB.me.nome, x.quando); }));
+      if (!(o.ignorar && ((out[x.trem_id] || {})[x.posicao] || {})[x.nota])) pos(x, x.fechar, DB.me.nome, x.quando, x.motivo_fechar); }));
     NBX.porTrem = out; NBX.em = Date.now(); nbxSalvar();
   } catch (e) { if (/relation|schema cache|does not exist/i.test(e.message || '')) NBX.sql = false; }
 }
 const notasVag = cod => { const v = new Set(); return notasPend(cod).filter(x => !v.has(x.nota) && v.add(x.nota)); };   // uma linha por nota
 const nbxDe = (t, pos, nota) => ((NBX.porTrem[t.id] || {})[pos] || {})[nota];
-const tagNbx = e => e && e.f != null ? `<span class="tag ${e.f ? 'ok' : 'warn'}">${e.f ? '✓ Será fechada' : '✗ Fica aberta'}</span>` : '';
+const NBX_MOT = { corrigido: 'defeito corrigido', inexistente: 'defeito não existe' };
+const tagNbx = e => e && e.f != null ? `<span class="tag ${e.f ? 'ok' : 'warn'}">${e.f ? '✓ Será fechada' : '✗ Fica aberta'}</span>${e.f && NBX_MOT[e.m] ? ` <span class="small muted">· ${NBX_MOT[e.m]}</span>` : ''}` : '';
 const nbxLinha = (t, pos, d, x) => ({ trem_id: t.id, posicao: pos, vagao: t.vagoes[pos - 1], nota: String(x.nota), tp_nota: x.tp || null, data_nota: x.data || null, grupo: x.grupo, sistema: sistemaNota(x.grupo),
   descricao: x.desc || null, prefixo: t.prefixo, data_trem: t.dataISO, turno: t.turno, equipe: d?.n ?? null, membros: d?.membros || [], quando: new Date().toISOString(), por: DB.me.id });
-function nbxGravar(t, pos, nota, fechar) {
+function nbxGravar(t, pos, nota, fechar, motivo) {
   const x = notasVag(t.vagoes[pos - 1]).find(y => String(y.nota) === String(nota)); if (!x) return;
-  const dados = { ...nbxLinha(t, pos, donoPos(t, pos), x), fechar };
-  ((NBX.porTrem[t.id] ||= {})[pos] ||= {})[x.nota] = { f: fechar, por: DB.me.nome, quando: dados.quando };
+  const dados = { ...nbxLinha(t, pos, donoPos(t, pos), x), fechar, motivo_fechar: fechar ? motivo || null : null };
+  ((NBX.porTrem[t.id] ||= {})[pos] ||= {})[x.nota] = { f: fechar, m: dados.motivo_fechar, por: DB.me.nome, quando: dados.quando };
   nbxSalvar(); enviar({ tabela: 'notas_baixa', acao: 'upsert', onConflict: 'trem_id,posicao,nota', dados, desc: 'Nota SAP ' + x.nota + ' · ' + dados.vagao });
 }
 function nbxSemResposta(t, d) {                        // ao encerrar a parte; não sobrescreve resposta dada em outro aparelho
@@ -1134,15 +1135,20 @@ const notasSemRespTrem = t => { if (!podeSinNota(t)) return []; const out = [];
 const notasPosEncerramento = t => { if (!podeSinNota(t)) return []; const out = [];
   t.vagoes.forEach((c, i) => { const p = i + 1; if (!t.reg[p]) return; juntarNotas(notasVag(c)).forEach(g => { if (notasForaDaRevista(t, p, g).length) out.push({ p, cod: c, plano: '📝' }); }); });
   return pendVag(out).map(([c]) => c); };
+// v2.44: "Será fechada" abre duas opções obrigatórias (defeito corrigido / defeito não existe); só grava com o motivo escolhido
+const notaBtns = (t, pos, ns, e) => { const k = t.id + ':' + pos + ':' + ns, abre = S.notaEsc === k || e?.f === true, at = `data-trem="${t.id}" data-p="${pos}" data-nota="${ns}"`;
+  return `<button class="btn sm ${e?.f === true ? 'ok' : ''}" data-act="nota-fech" ${at} data-v="1">✓ Será fechada</button>
+    <button class="btn sm ${e?.f === false ? 'nao' : ''}" data-act="nota-fech" ${at} data-v="0">✗ Fica aberta</button>
+    ${abre ? `<span class="nota-mot" style="display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:4px;align-items:center"><span class="small ${e?.f === true && e.m ? 'muted' : ''}" style="${e?.f === true && e.m ? '' : 'color:var(--warn);font-weight:600'}">Escolha uma:</span>
+      <button class="btn sm ${e?.f === true && e.m === 'corrigido' ? 'ok' : ''}" data-act="nota-motivo" ${at} data-v="corrigido">🔧 Defeito corrigido</button>
+      <button class="btn sm ${e?.f === true && e.m === 'inexistente' ? 'ok' : ''}" data-act="nota-motivo" ${at} data-v="inexistente">∅ Defeito não existe</button></span>` : ''}`; };
 const notasResumo = (t, pos) => juntarNotas(notasVag(t.vagoes[pos - 1])).map(g => { const e = estadoGrupo(t, pos, g), ns = esc(g.notas.join(','));
   return `<span class="nota-sin">📝 <b>${esc(g.grupo)}</b> · ${esc(g.tp || '')} ${datasNota(g)} · ${rotNotas(g)}<br><span class="small muted">${esc(g.desc)}</span>
-    <span class="nota-bts"><button class="btn sm ${e?.f === true ? 'ok' : ''}" data-act="nota-fech" data-trem="${t.id}" data-p="${pos}" data-nota="${ns}" data-v="1">✓ Será fechada</button>
-    <button class="btn sm ${e?.f === false ? 'nao' : ''}" data-act="nota-fech" data-trem="${t.id}" data-p="${pos}" data-nota="${ns}" data-v="0">✗ Fica aberta</button></span></span>`; }).join('');
+    <span class="nota-bts">${notaBtns(t, pos, ns, e)}</span></span>`; }).join('');
 const notasSemSin = (t, a) => a.reduce((n, x) => n + (x.nn.length ? juntarNotas(notasVag(x.cod)).filter(g => !estadoGrupo(t, x.pos, g)).length : 0), 0);
 const botoesNota = (t, pos) => { const l = juntarNotas(notasVag(t.vagoes[pos - 1])); return l.length ? `<div class="pl-acoes">${l.map(g => { const e = estadoGrupo(t, pos, g), ns = esc(g.notas.join(','));
   return `<div class="pl-linha"><span>📝 ${esc(g.grupo)} <span class="small muted">· ${rotNotas(g)}</span>${g.desc ? `<br><span class="small muted">${esc(g.desc)}</span>` : ''}</span>
-    <button class="btn sm ${e?.f === true ? 'ok' : ''}" data-act="nota-fech" data-p="${pos}" data-nota="${ns}" data-v="1">✓ Será fechada</button>
-    <button class="btn sm ${e?.f === false ? 'nao' : ''}" data-act="nota-fech" data-p="${pos}" data-nota="${ns}" data-v="0">✗ Fica aberta</button></div>`; }).join('')}</div>` : ''; };
+    <span class="nota-bts">${notaBtns(t, pos, ns, e)}</span></div>`; }).join('')}</div>` : ''; };
 
 // Carga dos dados. Para economizar tráfego (Supabase, plano grátis: 5 GB/mês de saída), três níveis (v1.51):
 //  · do zero: ao entrar sem cópia no aparelho, em "Atualizar agora" e a cada 12 h;
@@ -2417,10 +2423,19 @@ const aConferir = t => apsVal(t).filter(x => x.r && !x.r.val).length;
 const naFilaVal = t => t.status === 'concluido' ? t.validacao?.status === 'pendente' : t.status === 'andamento' && (aConferir(t) > 0 || (t.validacao?.status === 'pendente' && apsVal(t).length > 0));
 const filaValidacao = () => DB.trens.filter(t => naFilaVal(t) && (S.espFiltro === 'todos' || doMeuTurnoV(t.turno)));
 const filtroTurnoV = () => `<div class="chips"><button class="chip ${S.espFiltro === 'turno' ? 'on' : ''}" data-act="esp-filtro" data-v="turno">${meusTurnosV().length > 1 ? 'Meus turnos' : 'Meu turno'} (${rotMeusTurnos()})</button><button class="chip ${S.espFiltro === 'todos' ? 'on' : ''}" data-act="esp-filtro" data-v="todos">Todos os turnos</button></div>${minhasCob().map(c => `<p class="nota" style="margin:0 0 10px">🔁 Você está cobrindo a validação do <b>turno ${c.turno}</b> (${esc(liderDe(c.turno))}) desde ${fmtDiaISO(c.de)}${c.ate ? ' até ' + fmtDiaISO(c.ate) : ', sem data para terminar'}${c.motivo ? ' · ' + esc(c.motivo) : ''}. A fila, os planos especiais e as câmeras desse turno estão com você.</p>`).join('')}`;
+// v2.44: aviso das notas "será fechada" que aguardam a validação do especializado (contagem leve, sem baixar as notas)
+const ESPVAL = { n: null, em: 0, buscando: false };
+function notasAvalContagem() {
+  if (DEMO || OFFLINE || ESPVAL.buscando || Date.now() - ESPVAL.em < 120000) return;
+  ESPVAL.buscando = true;
+  sb.from('notas_baixa').select('id', { count: 'exact', head: true }).eq('fechar', true).is('fechada_sap_em', null).is('validacao', null).gte('data_trem', NF_INICIO).in('turno', ehProg() ? ['A', 'B', 'C', 'D'] : meusTurnosV())
+    .then(({ count, error }) => { ESPVAL.buscando = false; ESPVAL.em = Date.now(); if (!error && count !== ESPVAL.n) { ESPVAL.n = count; render(); } }, () => { ESPVAL.buscando = false; });
+}
+const bannerNotasVal = () => { notasAvalContagem(); return ESPVAL.n ? `<div class="alerta" style="margin:0 0 12px"><span>📝 <b>${ESPVAL.n} nota(s) SAP marcada(s) “será fechada”</b> do ${meusTurnosV().length > 1 ? 'seu turno e do que você cobre' : 'seu turno'} aguardam a sua validação antes de seguir para o PCM.</span> <button class="btn sm primary" data-act="aba" data-v="notasfech">Validar →</button></div>` : ''; };
 function espValidacao() {
   if (S.valTrem) return telaValidar(tremQualquer(S.valTrem));
   const fila = filaValidacao(), andamento = atuais().filter(t => S.espFiltro === 'todos' || doMeuTurnoV(t.turno));
-  return `<p class="nota">Os apontamentos das equipes (sapatas, materiais, ocorrências e pendências) chegam aqui <b>assim que a equipe finaliza o bloco</b> (“Encerrar minha parte”), sem esperar o líder fechar o trem. Valide ou corrija cada um e conclua o trem. O fechamento do líder registra o tempo e os desvios.</p>
+  return `${bannerNotasVal()}<p class="nota">Os apontamentos das equipes (sapatas, materiais, ocorrências e pendências) chegam aqui <b>assim que a equipe finaliza o bloco</b> (“Encerrar minha parte”), sem esperar o líder fechar o trem. Valide ou corrija cada um e conclua o trem. O fechamento do líder registra o tempo e os desvios.</p>
   ${filtroTurnoV()}
   ${campoBuscaVal('Buscar vagão para validar')}${resultadosBuscaVal(fila)}
   <div class="grid">
@@ -4443,12 +4458,24 @@ const NF_ST = [['Será fechada', 'var(--ok)'], ['Fica aberta', 'var(--warn)'], [
 const NF_INICIO = '2026-11-14';   // v2.31: 12 e 13/11 foram a implantação da sinalização (trava só a partir da v2.17); o "sem sinalização" desses dias não conta
 const nfSt = x => x.fechar === true ? 0 : x.fechar === false ? 1 : 2;
 const nfPodeFechar = () => ['pcm', 'programador'].includes(DB.me?.perfil);   // v2.30: só PCM e Programador sinalizam o fechamento no SAP
-const nfPend = x => x.fechar === true && !x.fechada_sap_em;
+// v2.44: trava de validação. Técnico marca "será fechada" -> Especializado valida -> só então o PCM fecha no SAP (51-validacao-nota-fechar.sql)
+const nfPodeValidar = x => ehProg() || (DB.me?.perfil === 'especializado' && (!x || doMeuTurnoV(x.turno)));   // cada validador age no seu turno (ou no que cobre hoje)
+const nfAguardaVal = x => x.fechar === true && !x.fechada_sap_em && !x.validacao;     // ainda sem decisão do especializado
+const nfRecusada = x => x.fechar === true && !x.fechada_sap_em && x.validacao === 'recusada';
+const nfPend = x => x.fechar === true && !x.fechada_sap_em && x.validacao === 'validada';   // validada, aguarda o PCM fechar no SAP
+const nfQuando = iso => { const d = new Date(iso); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const nfValPor = x => x.validada_por ? `<br><span class="small muted">${esc(C(x.validada_por).nome)} · ${nfQuando(x.validada_em)}</span>` : '';
+const nfBtnVal = (x, a, rot, tit) => `<button class="btn sm" data-act="nf-val" data-id="${esc(x.id)}" data-v="${a}"${tit ? ` title="${tit}"` : ''}>${rot}</button>`;
 const nfSapCel = x => {
   if (x.fechar !== true) return '';
+  if (!x.fechada_sap_em && x.validacao !== 'validada') {          // etapa do especializado
+    if (x.validacao === 'recusada') return `<span class="tag bad">✗ Recusada pelo especializado</span>${nfValPor(x)}${nfPodeValidar(x) ? '<br>' + nfBtnVal(x, 'validar', '✓ Validar') + ' ' + nfBtnVal(x, 'desfazer', '↩', 'Voltar para aguardando validação') : ''}`;
+    return nfPodeValidar(x) ? nfBtnVal(x, 'validar', '✓ Validar fechamento') + ' ' + nfBtnVal(x, 'recusar', '✗ Recusar', 'Não confirmo o fechamento: a nota não vai para o PCM') : `<span class="tag warn">Aguardando validação do especializado${x.turno ? ' do turno ' + esc(x.turno) : ''}</span>`;
+  }
   if (x.fechada_sap_em) { const d = new Date(x.fechada_sap_em), q = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     return `<span class="tag ok">✔ Fechada no SAP</span><br><span class="small muted">${esc(x.fechada_sap_por ? C(x.fechada_sap_por).nome : '')} · ${q}</span>${nfPodeFechar() ? ` <button class="btn sm" data-act="nf-sap" data-id="${esc(x.id)}" data-v="0" title="Desfazer, se foi marcada por engano">↩</button>` : ''}`; }
-  return nfPodeFechar() ? `<button class="btn sm" data-act="nf-sap" data-id="${esc(x.id)}" data-v="1">Fechada no SAP</button>` : '<span class="tag warn">Aguardando SAP</span>';
+  return (nfPodeFechar() ? `<button class="btn sm" data-act="nf-sap" data-id="${esc(x.id)}" data-v="1">Fechada no SAP</button>` : '<span class="tag warn">Aguardando SAP</span>')
+    + `<br><span class="small muted">✓ validada${x.validada_por ? ' por ' + esc(C(x.validada_por).nome.split(' ').slice(0, 2).join(' ')) : ''}</span>${nfPodeValidar(x) ? ' ' + nfBtnVal(x, 'desfazer', '↩', 'Desfazer a validação') : ''}`;
 };
 const nfDias = x => x.data_nota && x.data_trem ? Math.max(0, Math.round((new Date(x.data_trem) - new Date(x.data_nota)) / 864e5)) : null;
 const nfDupla = x => (x.membros || []).length ? nomesEquipe(x.membros) : 'Equipe ' + (x.equipe ?? '?');
@@ -4489,7 +4516,7 @@ function vistaNotasFech() {
   const duplas = Object.values(L.reduce((m, x) => { const k = (x.membros || []).slice().sort().join(',') + '|' + x.turno; const o = (m[k] ||= { nome: nfDupla(x), turno: x.turno, p: [0, 0, 0] }); o.p[nfSt(x)]++; return m; }, {}))
     .sort((a, b) => b.p[0] - a.p[0] || b.p.reduce((s, v) => s + v, 0) - a.p.reduce((s, v) => s + v, 0));
   const grupos = nfAgrupa(L, x => x.grupo);
-  const nPend = fe.filter(nfPend).length, lista = L.filter(x => NF.st === 'todas' || (NF.st === 'pend' ? nfPend(x) : nfSt(x) === +NF.st)).sort((a, b) => String(b.data_trem).localeCompare(String(a.data_trem)) || String(b.quando).localeCompare(String(a.quando)));
+  const nPend = fe.filter(nfPend).length, nAval = fe.filter(nfAguardaVal).length, nRecus = fe.filter(nfRecusada).length, lista = L.filter(x => NF.st === 'todas' || (NF.st === 'pend' ? nfPend(x) : NF.st === 'aval' ? nfAguardaVal(x) : NF.st === 'recus' ? nfRecusada(x) : nfSt(x) === +NF.st)).sort((a, b) => String(b.data_trem).localeCompare(String(a.data_trem)) || String(b.quando).localeCompare(String(a.quando)));
   const leit = [];
   if (grupos[0]?.partes[0]) leit.push(`Classificação com mais notas fechadas: <b>${esc(grupos[0].rot)}</b> (${grupos[0].partes[0]}).`);
   const piorG = grupos.filter(g => g.partes[0] + g.partes[1] >= 3).sort((a, b) => b.partes[1] / (b.partes[0] + b.partes[1]) - a.partes[1] / (a.partes[0] + a.partes[1]))[0];
@@ -4510,21 +4537,22 @@ function vistaNotasFech() {
       ${duplas.map(o => { const t = o.p[0] + o.p[1] + o.p[2], p = t ? Math.round(o.p[0] / t * 100) : 0; return `<tr><td>${esc(o.nome)}</td><td>${esc(o.turno || '')}</td><td class="num">${t}</td><td class="num"><b style="color:var(--ok)">${o.p[0]}</b></td><td><span class="cam-pct"><i style="width:${p}%;background:var(--ok)"></i></span><b>${p}%</b></td><td class="num">${o.p[1] || '<span class="muted">·</span>'}</td><td class="num">${o.p[2] || '<span class="muted">·</span>'}</td></tr>`; }).join('')}
       </tbody></table></div><p class="small muted" style="margin:6px 0 0">% fechamento = notas que serão fechadas ÷ notas apontadas nos vagões da dupla.</p></div>
     <div class="card larga"><h2>Notas <span class="dir">${fmt(lista.length)}</span></h2>
-      <div class="chips" style="margin:0 0 8px">${[['todas', 'Todas', n], ...NF_ST.map(([nm], k) => [String(k), nm, [fe.length, ab.length, sem][k]]), ['pend', 'Aguardando fechar no SAP', nPend]].map(([k, nm, q]) => `<button class="chip ${NF.st === k ? 'on' : ''}" data-act="nf-st" data-v="${k}">${nm} (${q})</button>`).join('')}
-        <button class="btn sm" data-act="exportar-nf" style="margin-left:auto">⬇ Excel (${fmt(n)})</button></div>
-      ${lista.length ? `<div class="rolagem alto"><table class="tabela"><thead><tr><th>Data</th><th>Trem</th><th>Vagão</th><th>Nota</th><th>Classificação</th><th>Sistema</th><th>Descrição</th><th>Turno</th><th>Dupla</th><th>Sinalização</th><th>No SAP</th></tr></thead><tbody>
+      <div class="chips" style="margin:0 0 8px">${[['todas', 'Todas', n], ...NF_ST.map(([nm], k) => [String(k), nm, [fe.length, ab.length, sem][k]]), ['aval', 'Aguardando validação', nAval], ['pend', 'Validadas · aguardando fechar no SAP', nPend], ['recus', 'Recusadas', nRecus]].map(([k, nm, q]) => `<button class="chip ${NF.st === k ? 'on' : ''}" data-act="nf-st" data-v="${k}">${nm} (${q})</button>`).join('')}
+        ${(q => q ? `<button class="btn sm primary" data-act="nf-val-lote" style="margin-left:auto" title="Valida as notas aguardando do seu turno que estão na lista abaixo (respeita o filtro de turno e de datas)">✓ Validar as ${q} aguardando da lista</button>` : '')(lista.filter(x => nfAguardaVal(x) && nfPodeValidar(x)).length)}<button class="btn sm" data-act="exportar-nf" style="margin-left:${lista.some(x => nfAguardaVal(x) && nfPodeValidar(x)) ? '0' : 'auto'}">⬇ Excel (${fmt(n)})</button></div>
+      ${lista.length ? `<div class="rolagem alto"><table class="tabela"><thead><tr><th>Data</th><th>Trem</th><th>Vagão</th><th>Nota</th><th>Classificação</th><th>Sistema</th><th>Descrição</th><th>Turno</th><th>Dupla</th><th>Sinalização</th><th>Validação / SAP</th></tr></thead><tbody>
       ${lista.slice(0, NF.ver).map(x => `<tr><td>${fmtDiaISO(x.data_trem)}</td><td>${esc(x.prefixo || '')}</td><td><b>${esc(x.vagao)}</b></td><td>${esc(x.nota)}<br><span class="small muted">${esc(x.tp_nota || '')} ${x.data_nota ? 'de ' + fmtDiaISO(x.data_nota) : ''}</span></td><td>${esc(x.grupo || '')}</td><td>${esc(x.sistema || sistemaNota(x.grupo))}</td>
-        <td class="small" style="min-width:200px">${esc(x.descricao || '')}</td><td>${esc(x.turno || '')}</td><td class="small">${esc(nfDupla(x))}</td><td>${x.fechar == null ? '<span class="tag">sem sinalização</span>' : tagNbx({ f: x.fechar })}${x.por ? `<br><span class="small muted">${esc(C(x.por).nome)}</span>` : ''}</td><td>${nfSapCel(x)}</td></tr>`).join('')}
+        <td class="small" style="min-width:200px">${esc(x.descricao || '')}</td><td>${esc(x.turno || '')}</td><td class="small">${esc(nfDupla(x))}</td><td>${x.fechar == null ? '<span class="tag">sem sinalização</span>' : tagNbx({ f: x.fechar, m: x.motivo_fechar })}${x.por ? `<br><span class="small muted">${esc(C(x.por).nome)}</span>` : ''}</td><td>${nfSapCel(x)}</td></tr>`).join('')}
       </tbody></table></div>${lista.length > NF.ver ? `<button class="btn sm" style="margin-top:8px" data-act="nf-mais">Mostrar mais (${lista.length - NF.ver})</button>` : ''}` : semDados}</div>
   </div>`;
 }
 async function exportarNF() {
   const L = NF.l.filter(x => !NF.turno || x.turno === NF.turno);
   try { await carregarXlsx(); } catch (e) { toast('⚠ ' + e.message); return; }
-  const a1 = [['Data da revista', 'Trem', 'Turno', 'Equipe', 'Dupla', 'Vagão', 'Nota', 'Tipo', 'Abertura da nota', 'Idade (dias)', 'Classificação', 'Sistema', 'Descrição', 'Sinalização', 'Sinalizado por', 'Quando', 'Fechada no SAP', 'Marcada por', 'Marcada em']];
+  const a1 = [['Data da revista', 'Trem', 'Turno', 'Equipe', 'Dupla', 'Vagão', 'Nota', 'Tipo', 'Abertura da nota', 'Idade (dias)', 'Classificação', 'Sistema', 'Descrição', 'Sinalização', 'Sinalizado por', 'Quando', 'Fechada no SAP', 'Marcada por', 'Marcada em', 'Motivo (técnico)', 'Validação do especializado', 'Validada por', 'Validada em']];
   L.forEach(x => a1.push([fmtDiaISO(x.data_trem), x.prefixo || '', x.turno || '', x.equipe ?? '', nfDupla(x), x.vagao, x.nota, x.tp_nota || '', fmtDiaISO(x.data_nota), nfDias(x) ?? '', x.grupo || '', x.sistema || sistemaNota(x.grupo), x.descricao || '',
     NF_ST[nfSt(x)][0], x.por ? C(x.por).nome : '', x.quando ? dataBR(new Date(x.quando)) + ' ' + horaDe(x.quando) : '',
-    x.fechar !== true ? '' : x.fechada_sap_em ? 'Sim' : 'Aguardando', x.fechada_sap_por ? C(x.fechada_sap_por).nome : '', x.fechada_sap_em ? dataBR(new Date(x.fechada_sap_em)) + ' ' + horaDe(x.fechada_sap_em) : '']));
+    x.fechar !== true ? '' : x.fechada_sap_em ? 'Sim' : 'Aguardando', x.fechada_sap_por ? C(x.fechada_sap_por).nome : '', x.fechada_sap_em ? dataBR(new Date(x.fechada_sap_em)) + ' ' + horaDe(x.fechada_sap_em) : '',
+    x.fechar === true ? (NBX_MOT[x.motivo_fechar] || '') : '', x.fechar !== true ? '' : x.validacao === 'validada' ? 'Validada' : x.validacao === 'recusada' ? 'Recusada' : 'Aguardando', x.validada_por ? C(x.validada_por).nome : '', x.validada_em ? dataBR(new Date(x.validada_em)) + ' ' + horaDe(x.validada_em) : '']));
   const resumo = (tit, ch) => [[tit, 'Apontadas', 'Serão fechadas', 'Ficam abertas', 'Sem sinalização', '% fechamento'], ...nfAgrupa(L, ch).map(o => { const t = o.partes.reduce((a, b) => a + b, 0); return [o.rot, t, ...o.partes, Math.round(o.partes[0] / t * 1000) / 10]; })];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a1), 'Notas');
@@ -4937,7 +4965,7 @@ function hvgItens() {
     let st, sit;
     if (fsap) { st = 'fech'; sit = `Fechada no SAP em ${quandoCam(fsap.fechada_sap_em)}${fsap.fechada_sap_por ? ' por ' + esc(C(fsap.fechada_sap_por).nome) : ''}`; }
     else if (!o.aberta && u && HVG.nsQuando && cargaDepois(u)) { st = 'fech'; sit = 'Não consta mais nas notas abertas do SAP (Z369 mais recente)'; }
-    else if (u?.fechar === true) { st = 'real'; sit = `Revista sinalizou “será fechada” em ${fmtDiaISO(u.data_trem)} (trem ${esc(u.prefixo || '–')}) · aguarda a baixa no SAP`; }
+    else if (u?.fechar === true) { st = 'real'; sit = `Revista sinalizou “será fechada” (${NBX_MOT[u.motivo_fechar] || 'sem motivo'}) em ${fmtDiaISO(u.data_trem)} (trem ${esc(u.prefixo || '–')}) · ` + (u.validacao === 'validada' ? 'validada pelo especializado, aguarda a baixa no SAP' : u.validacao === 'recusada' ? 'recusada pelo especializado, não segue para o PCM' : 'aguarda a validação do especializado'); }
     else if (u?.fechar === false) { st = 'pend'; sit = `Revista sinalizou “fica aberta” em ${fmtDiaISO(u.data_trem)} (trem ${esc(u.prefixo || '–')})`; }
     else { st = 'pend'; sit = u ? `Aberta no SAP · sem sinalização da revista em ${fmtDiaISO(u.data_trem)}` : 'Aberta no SAP · ainda não sinalizada pela revista'; }
     const s = o.sap;
@@ -5741,8 +5769,15 @@ document.addEventListener('click', async e => {
     }
     case 'nota-fech': {
       const t = tremPorId(el.dataset.trem || S.tecTrem), pos = +el.dataset.p; if (!t) return;
-      const ns = el.dataset.nota.split(','); ns.forEach(n => nbxGravar(t, pos, n, v === '1'));
-      toast('📝 ' + (ns.length > 1 ? ns.length + ' notas iguais' : 'Nota ' + ns[0]) + (v === '1' ? ': será(ão) fechada(s)' : ': fica(m) aberta(s)')); if (S.modal) renderModal(); break;
+      const ns = el.dataset.nota.split(','), k = t.id + ':' + pos + ':' + ns.join(',');
+      if (v === '1') { S.notaEsc = k; toast('Escolha: defeito corrigido ou defeito não existe'); if (S.modal) renderModal(); break; }   // só grava com o motivo
+      S.notaEsc = null; ns.forEach(n => nbxGravar(t, pos, n, false));
+      toast('📝 ' + (ns.length > 1 ? ns.length + ' notas iguais' : 'Nota ' + ns[0]) + ': fica(m) aberta(s)'); if (S.modal) renderModal(); break;
+    }
+    case 'nota-motivo': {
+      const t = tremPorId(el.dataset.trem || S.tecTrem), pos = +el.dataset.p; if (!t || !NBX_MOT[v]) return;
+      const ns = el.dataset.nota.split(','); S.notaEsc = null; ns.forEach(n => nbxGravar(t, pos, n, true, v));
+      toast('📝 ' + (ns.length > 1 ? ns.length + ' notas iguais' : 'Nota ' + ns[0]) + ': será(ão) fechada(s) · ' + NBX_MOT[v]); if (S.modal) renderModal(); break;
     }
     case 'nf-st': NF.st = v; NF.ver = 50; break;
     case 'nf-turno': NF.turno = v; NF.ver = 50; break;
@@ -5752,12 +5787,30 @@ document.addEventListener('click', async e => {
       if (!nfPodeFechar()) return;
       const x = NF.l.find(n => String(n.id) === el.dataset.id); if (!x) return;
       const ok = v === '1';
+      if (ok && x.validacao !== 'validada') { toast('⚠ Esta nota ainda não foi validada pelo especializado'); return; }
       if (DEMO) { x.fechada_sap_em = ok ? new Date().toISOString() : null; x.fechada_sap_por = ok ? DB.me.id : null; break; }
       el.disabled = true;
       const { error } = await sb.rpc('fechar_nota_sap', { p_id: x.id, p_fechada: ok });
-      if (error) { el.disabled = false; toast('⚠ ' + (/function|schema cache|fechada_sap/i.test(error.message) ? 'Rode o 45-notas-fechadas-sap.sql no Supabase' : error.message)); return; }
+      if (error) { el.disabled = false; toast('⚠ ' + (/validad/i.test(error.message) ? 'Esta nota ainda não foi validada pelo especializado' : /function|schema cache|fechada_sap/i.test(error.message) ? 'Rode o 45-notas-fechadas-sap.sql no Supabase' : error.message)); await nfCarregar(true); return; }
       x.fechada_sap_em = ok ? new Date().toISOString() : null; x.fechada_sap_por = ok ? DB.me.id : null;
       toast(ok ? 'Nota ' + x.nota + ' marcada como fechada no SAP' : 'Marcação desfeita'); break;
+    }
+    case 'nf-val': case 'nf-val-lote': {                        // v2.44: validação do especializado (51-validacao-nota-fechar.sql)
+      if (!nfPodeValidar()) return;
+      const lote = a === 'nf-val-lote', acao = lote ? 'validar' : v;
+      const alvo = (lote ? NF.l.filter(x => nfAguardaVal(x) && (!NF.turno || x.turno === NF.turno) && (NF.st === 'todas' || (NF.st === 'aval'))) : NF.l.filter(n => String(n.id) === el.dataset.id)).filter(nfPodeValidar);
+      if (!alvo.length) return;
+      if (lote && alvo.length > 20 && !confirm('Validar ' + alvo.length + ' notas de uma vez?')) return;
+      const aplica = () => alvo.forEach(x => { x.validacao = acao === 'validar' ? 'validada' : acao === 'recusar' ? 'recusada' : null; x.validada_em = acao === 'desfazer' ? null : new Date().toISOString(); x.validada_por = acao === 'desfazer' ? null : DB.me.id; });
+      if (DEMO) { aplica(); break; }
+      el.disabled = true;
+      const ids = alvo.map(x => x.id);
+      for (let i = 0; i < ids.length; i += 200) {
+        const { error } = await sb.rpc('validar_nota_fechamento', { p_ids: ids.slice(i, i + 200), p_acao: acao });
+        if (error) { el.disabled = false; toast('⚠ ' + (/validar_nota_fechamento|schema cache|validacao/i.test(error.message) ? 'Rode o 51-validacao-nota-fechar.sql no Supabase' : error.message)); await nfCarregar(true); return; }
+      }
+      aplica(); ESPVAL.em = 0;
+      toast(acao === 'validar' ? (alvo.length > 1 ? alvo.length + ' notas validadas: seguem para o PCM' : 'Nota ' + alvo[0].nota + ' validada: segue para o PCM') : acao === 'recusar' ? 'Nota ' + alvo[0].nota + ' recusada: não vai para o PCM' : 'Validação desfeita'); break;
     }
     case 'exportar-nf': exportarNF(); return;
     case 'fila-mover': {
