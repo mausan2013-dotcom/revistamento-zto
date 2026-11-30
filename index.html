@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.48';
+const VERSAO = '2.49';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -5354,6 +5354,55 @@ function camCardNaoTratado(l) {
     ${m.map(a => `<tr><td><button class="btn sm" data-act="cam-eventos" data-id="${a.id}" style="font-weight:800">${esc(a.vagao)}</button></td><td>${esc(a.trem_prefixo || a.prefixo || '–')}</td><td class="small">${esc(camTipo(a))}</td><td class="small" style="min-width:200px">${esc(a.descricao || '–')}</td><td class="small" style="min-width:160px">${a.retorno_obs ? esc(a.retorno_obs) : '<span class="muted">–</span>'}</td><td class="small">${a.retorno_por ? esc(C(a.retorno_por).nome) : '–'}</td><td class="small">${quandoCam(a.retorno_em)}</td></tr>`).join('')}
     </tbody></table></div><button class="btn" style="margin-top:10px" data-act="cam-grupo-csv" data-v="ret_nao_tratado">⬇ Planilha</button>` : '<p class="muted">Nenhum caso no período.</p>'}</div>`;
 }
+// v2.49: análise de padrões dos "encontrados e não tratados" e classificação dos "não localizados / sem acesso".
+// camQuadro: tabela de uma dimensão (turma, tipo, assistente…): quantos casos, % do total de casos e % dos retornos daquela linha.
+function camQuadro(titulo, casos, base, fn, opc = {}) {
+  const m = {}; casos.forEach(a => { const k = fn(a); if (k != null && k !== '') (m[k] ||= [0, 0])[0]++; });
+  base.forEach(a => { const k = fn(a); if (m[k]) m[k][1]++; });
+  let r = Object.entries(m).sort((a, b) => b[1][0] - a[1][0] || String(a[0]).localeCompare(String(b[0]), 'pt-BR'));
+  if (opc.min) r = r.filter(x => x[1][0] >= opc.min);
+  r = r.slice(0, opc.max || 12);
+  const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
+  return `<h3 style="margin:14px 0 6px;font-size:14px">${titulo}</h3>${r.length ? `<div class="rolagem"><table class="tabela compacta"><thead><tr><th>${opc.col || 'Grupo'}</th><th class="num">Casos</th><th class="num">% dos casos</th><th class="num">Retornos do grupo</th><th>% dos retornos do grupo</th></tr></thead><tbody>
+    ${r.map(([k, [c, b]]) => `<tr><td>${esc(k)}</td><td class="num"><b>${c}</b></td><td class="num">${pc(c, casos.length)}%</td><td class="num">${b}</td><td><span class="cam-pct"><i style="width:${pc(c, b)}%;background:var(--warn)"></i></span><b>${pc(c, b)}%</b></td></tr>`).join('')}
+    </tbody></table></div>` : `<p class="small muted" style="margin:0">${opc.vazio || 'Sem dados no período.'}</p>`}`;
+}
+function camCardPadroesNT(l) {
+  const m = l.filter(a => a.retorno === 'nao_tratado'), base = l.filter(a => a.retorno);
+  const cab = `<div class="card larga"><h2>Padrões dos não tratados <span class="dir">${m.length} caso(s)</span></h2>`;
+  if (!m.length) return cab + '<p class="small muted" style="margin:0">Ainda sem casos de “defeito encontrado, porém não tratado” no período. Os quadros aparecem assim que os técnicos usarem a opção.</p></div>';
+  return cab + `<p class="small muted" style="margin:0 0 4px">Onde os casos se concentram. “% dos retornos do grupo”: de cada 100 retornos daquele grupo, quantos foram encontrados e não tratados (mostra o padrão, não só o volume).</p>
+    ${camQuadro('Por tipo de avaria', m, base, camTipo, { col: 'Tipo' })}
+    ${camQuadro('Por turno e turma de quem apontou', m, base, a => (a.turno ? 'Turno ' + a.turno : 'Sem turno') + (a.turma ? ' · Turma ' + a.turma : ''), { col: 'Turno · turma' })}
+    ${camQuadro('Por assistente que apontou', m, base, a => C(a.por).nome, { col: 'Assistente' })}
+    ${camQuadro('Por técnico que deu o retorno', m, base, a => a.retorno_por ? C(a.retorno_por).nome : 'Sem identificação', { col: 'Técnico' })}
+    ${camQuadro('Por trem', m, base, a => a.trem_prefixo || a.prefixo || 'Sem trem', { col: 'Trem' })}
+    ${camQuadro('Vagões reincidentes (2 ou mais vezes)', m, base, a => a.vagao, { col: 'Vagão', min: 2, vazio: 'Nenhum vagão apareceu mais de uma vez.' })}
+    ${camQuadro('Apontamento afirmativo × de dúvida', m, base, a => camDuvida(a) ? 'De dúvida (“verificar…”, “possível…”)' : 'Afirmativo', { col: 'Tipo de apontamento' })}
+    <button class="btn" style="margin-top:12px" data-act="cam-grupo-csv" data-v="ret_nao_tratado">⬇ Planilha dos casos</button></div>`;
+}
+// motivo do "não localizado", pelo texto da observação do revisor (a ordem importa: o primeiro que casar vale)
+const CAM_MOT_NL = [
+  ['Sem acesso (carregado, coberto ou fechado)', d => /(acesso|carregad|coberto|lona|fechad|trancad)/.test(d)],
+  ['Vagão fora do trem (desanexado, oficina, outro trem)', d => /(desanex|cortad|oficina|fora do trem|outro trem|nao veio|nao passou|nao esta no trem|nao estava)/.test(d)],
+  ['Sem visibilidade (escuro, chuva, neblina)', d => /(escur|noite|visib|chuva|neblina|sem luz)/.test(d)],
+  ['Vagão ou posição não identificado', d => /(identific|posicao|numero|nao achei|nao encontr|nao localiz)/.test(d)]];
+const camMotivoNL = a => { const d = semAcento(String(a.retorno_obs || '')).toLowerCase().trim(); return !d ? 'Sem observação do revisor' : (CAM_MOT_NL.find(([, f]) => f(d)) || ['Outros motivos (texto livre)'])[0]; };
+function camCardNaoLocalizado(l) {
+  const m = l.filter(a => a.retorno === 'nao_localizado'), base = l.filter(a => a.retorno);
+  const cab = `<div class="card larga"><h2>Não localizados / sem acesso <span class="dir">classificação e análise · ${m.length} caso(s)</span></h2>`;
+  if (!m.length) return cab + `<p class="small muted" style="margin:0">${base.length ? 'Nenhum retorno “não localizado / sem acesso” no período.' : 'Sem retornos do revisor no período.'}</p></div>`;
+  const pc = (a, b) => b ? Math.round(a / b * 100) : 0, duv = m.filter(camDuvida).length;
+  return cab + `<p class="small" style="margin:0 0 8px"><b>${m.length}</b> apontamento(s) que o técnico não conseguiu verificar: <b>${pc(m.length, base.length)}%</b> dos ${base.length} retornos do período. Eles ficam <b>fora</b> da taxa de confirmação; a tabela abaixo mostra por que, para atacar a causa (acesso, posição do vagão, visibilidade). O motivo vem das palavras da observação do revisor.
+    <button class="btn sm" ${camClique('ret_nao_localizado')}>ver vagões</button> · de dúvida: <b>${duv}</b> · afirmativos: <b>${m.length - duv}</b></p>
+    ${camQuadro('Classificação pelo motivo', m, base, camMotivoNL, { col: 'Motivo', max: 8 })}
+    ${camQuadro('Por tipo de avaria', m, base, camTipo, { col: 'Tipo' })}
+    ${camQuadro('Por turno e turma de quem apontou', m, base, a => (a.turno ? 'Turno ' + a.turno : 'Sem turno') + (a.turma ? ' · Turma ' + a.turma : ''), { col: 'Turno · turma' })}
+    ${camQuadro('Por assistente que apontou', m, base, a => C(a.por).nome, { col: 'Assistente' })}
+    ${camQuadro('Por técnico que deu o retorno', m, base, a => a.retorno_por ? C(a.retorno_por).nome : 'Sem identificação', { col: 'Técnico' })}
+    ${camQuadro('Por trem', m, base, a => a.trem_prefixo || a.prefixo || 'Sem trem', { col: 'Trem' })}
+    <button class="btn" style="margin-top:12px" data-act="cam-grupo-csv" data-v="ret_nao_localizado">⬇ Planilha dos casos</button></div>`;
+}
 // 5. dashboard: por turma, por assistente, por status e taxa de confirmação
 // v2.01: roscas com o total no miolo, medidor da taxa e funil; toque na fatia ou na legenda abre os vagões
 const COR_CAM_ST = { apontado: 'var(--muted)', enviado: 'var(--s2)', retornado: 'var(--s1)', concluido: 'var(--s3)', expirado: 'var(--s4)' };
@@ -5391,6 +5440,8 @@ function camDash() {
     ${camCardItens(l)}
     ${camCardNaoExistia(l)}
     ${camCardNaoTratado(l)}
+    ${camCardPadroesNT(l)}
+    ${camCardNaoLocalizado(l)}
     <div class="card"><h2>Confirmação por assistente <span class="dir">% · com retorno</span></h2>${confAss.length ? `<div class="rolagem"><table class="tabela"><thead><tr><th>Assistente</th><th>Confirmação</th><th>Confirmados</th><th>Não existia</th></tr></thead><tbody>${confAss.map(([nm, p, c, x]) => `<tr><td>${esc(nm)}</td><td><span class="cam-pct"><i style="width:${p}%;background:${p >= 80 ? 'var(--ok)' : p >= 60 ? 'var(--warn)' : 'var(--bad)'}"></i></span><b>${p}%</b></td><td>${c}</td><td>${x}</td></tr>`).join('')}</tbody></table></div>` : semDados}</div>
   </div>`;
 }
