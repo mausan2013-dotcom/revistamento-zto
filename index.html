@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.44';
+const VERSAO = '2.45';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4137,6 +4137,14 @@ async function printAderencia() {
   box.querySelectorAll('.xs-pontas').forEach(x => { const d = Object.keys(porChave(filtrar(linhasHist().filter(r => !porClima(r))), r => r.dataISO)).sort(); if (d.length) x.innerHTML = `<span>${diaRot(d[0])}</span><span>${diaRot(d[d.length - 1])}</span>`; });
   const topo = box.querySelector('.rep-topo'); if (topo) topo.innerHTML = `<div><h2>Revistamento ZTO · Report de passagens de trens</h2><span>Período: ${esc(nomePer)}${F.turno !== 'todos' ? ' · turno ' + F.turno : ''}${F.linha !== 'todas' ? ' · ' + F.linha : ''} · trens não revistados por condições climáticas ou composição na linha do carregado fora do cálculo</span></div><b>Gerado em ${dataBR(new Date())}/${new Date().getFullYear()} ${agora()}</b>`;
   document.body.appendChild(box);
+  // termômetro de aderência: o html2canvas cortava o lado direito do SVG; vira imagem de tamanho fixo (cores já resolvidas) antes do print
+  box.querySelectorAll('svg.gauge.faixas').forEach(s => {
+    const w = Math.min(280, s.getBoundingClientRect().width || 280), h = w * 128 / 216, cs = getComputedStyle(s);
+    const x = new XMLSerializer().serializeToString(s).replace(/var\((--[\w-]+)\)/g, (m, v) => cs.getPropertyValue(v).trim() || '#000')
+      .replace('<svg', `<svg width="${w}" height="${h}" style="font:700 9px sans-serif"`).replace(/ class="[^"]*"/g, '');
+    const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x); im.width = w; im.height = h; im.style.cssText = 'display:block;margin:0 auto';
+    s.replaceWith(im);
+  });
   toast('Gerando o report…');
   try { await new Promise(r => setTimeout(r, 150)); const blob = await gerarImagem(box); await compartilharImagem(blob, `report-revistamento-zto-${nomePer.replace(/[^\w]+/g, '-')}.png`, 'Report de passagens de trens · Revistamento ZTO · ' + nomePer, false); }
   catch (e) { toast('⚠ ' + e.message); }
