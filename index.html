@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.45';
+const VERSAO = '2.46';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2298,8 +2298,8 @@ function tabelaColab(turnos) {
     <div class="rolagem"><table class="tabela"><thead><tr><th>Colaborador</th>${prog ? '<th>Perfil</th><th>Turno</th>' : ''}<th>Login</th><th>Situação</th><th>Equipe hoje</th><th>Ações</th></tr></thead><tbody>
     ${lista.map(x => `<tr><td><b>${esc(x.nome)}</b><br><span class="small muted">${esc(x.funcao)} · aparece como “${esc(x.curtoCalc)}”</span></td>${prog ? `<td>${PERFIS[x.perfil] || ''}</td><td>${x.turma ? 'Turma ' + x.turma : x.turno || '–'}</td>` : ''}<td class="small">${esc(x.login)}${x.trocar_senha ? '<br><span class="muted">senha provisória</span>' : ''}</td><td>${tagStatus(x)}</td>
       <td>${equipeDe(x.id) ? 'Equipe ' + equipeDe(x.id) : '<span class="muted">–</span>'}</td>
-      <td><div style="display:flex;gap:6px;flex-wrap:wrap">${x.id === DB.me.id ? '<span class="small muted">você</span>' : (x.status === 'ativo' ? btn('afastar', x.id, 'Afastar') + (x.perfil === 'tecnico' ? btn('transferir', x.id, 'Transferir') : '') + btn('desligar', x.id, 'Desligar')
-        : x.status === 'afastado' ? btn('reativar', x.id, 'Reativar') + btn('desligar', x.id, 'Desligar') : btn('reativar', x.id, 'Readmitir')) + (x.status !== 'desligado' ? btn('senha', x.id, '🔑 Nova senha') : '')}</div></td></tr>`).join('')}
+      <td><div style="display:flex;gap:6px;flex-wrap:wrap">${x.id === DB.me.id ? '<span class="small muted">você</span>' : (x.status === 'ativo' ? btn('afastar', x.id, 'Afastar') + (x.perfil === 'tecnico' ? btn('transferir', x.id, 'Transferir') : '') + (prog ? btn('perfil', x.id, 'Mudar perfil') : '') + btn('desligar', x.id, 'Desligar')
+        : x.status === 'afastado' ? btn('reativar', x.id, 'Reativar') + (prog ? btn('perfil', x.id, 'Mudar perfil') : '') + btn('desligar', x.id, 'Desligar') : btn('reativar', x.id, 'Readmitir')) + (x.status !== 'desligado' ? btn('senha', x.id, '🔑 Nova senha') : '')}</div></td></tr>`).join('')}
     </tbody></table></div>`;
 }
 const cardLog = n => `<div class="card"><h2>Histórico de alterações</h2><ul class="feed">${DB.log.slice(0, n).map(l => `<li><span class="h">${l.quando.split(' ')[0]}</span><span>${esc(l.acao)}<br><span class="small muted">${esc(l.quem)} · ${l.quando.split(' ')[1] || ''}</span></span></li>`).join('') || '<li><span></span><span class="muted small">Nenhuma alteração ainda.</span></li>'}</ul></div>`;
@@ -2330,6 +2330,11 @@ function modalColab(M) {
     <button class="btn big" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="salvar-colab">Confirmar desligamento</button>`;
   if (M.acao === 'transferir') return cab + `<div class="secao">Para qual turno?</div>${'ABCD'.split('').filter(t => t !== x.turno).map(t => `<label class="radio"><input type="radio" name="tr" data-act="motivo" value="${t}" ${M.motivo === t ? 'checked' : ''}> Turno ${t} · líder ${esc(liderDe(t))}</label>`).join('')}
     <button class="btn primary big" data-act="salvar-colab" style="margin-top:10px" ${M.motivo ? '' : 'disabled'}>Transferir</button>`;
+  if (M.acao === 'perfil') return cab + `<p>Perfil atual: <b>${PERFIS[x.perfil] || x.perfil}</b>. O novo perfil vale na hora; a pessoa precisa fechar e abrir o app (ou sair e entrar) para ver as telas novas. O turno e o login não mudam.</p>
+    <div class="secao">Novo perfil</div>${Object.entries(PERFIS).filter(([k]) => k !== x.perfil).map(([k, l]) => `<label class="radio"><input type="radio" name="pf" data-act="motivo" value="${k}" ${M.motivo === k ? 'checked' : ''}> ${l}</label>`).join('')}
+    <label class="campo" style="margin-top:10px">Volta ao perfil atual em (opcional, só para o histórico)<input type="date" id="c-volta" min="${hojeISO()}" value="${c.volta || ''}"></label>
+    <p class="small muted" style="margin:0 0 10px">O app não volta sozinho: quando terminar o período, use “Mudar perfil” de novo para devolver o perfil original.</p>
+    <button class="btn primary big" data-act="salvar-colab" ${M.motivo ? '' : 'disabled'}>Mudar perfil</button>`;
   if (M.acao === 'senha') return cab + `<p>Gera uma nova senha provisória para <b>${esc(x.login)}</b>. A senha atual deixa de funcionar e o app pede uma senha nova no próximo acesso.</p>
     <button class="btn primary big" data-act="salvar-colab" ${M.ocupado ? 'disabled' : ''}>${M.ocupado ? 'Gerando…' : 'Gerar nova senha'}</button>`;
   const prog = ehProg() && S.papel === 'prog', turnos = prog ? 'ABCD'.split('') : [T()];
@@ -2368,6 +2373,7 @@ async function salvarColab() {
   if (M.acao === 'afastar') { upd({ status: 'afastado', afast_motivo: M.motivo, afast_desde: c.desde || hojeISO(), afast_retorno: c.retorno || null }); tirarDasEquipes(x.id); registrarLog(`Afastou ${x.nome} (${M.motivo}${c.retorno ? ', volta ' + brISO(c.retorno) : ''})`); toast(x.nome + ' afastado'); }
   if (M.acao === 'desligar') { upd({ status: 'desligado', deslig_data: c.data || hojeISO() }); tirarDasEquipes(x.id); registrarLog(`Desligou ${x.nome} em ${brISO(c.data || hojeISO())}`); chamarFuncao({ acao: 'bloquear', id: x.id }).catch(e => toast('⚠ Login não bloqueado: ' + e.message)); toast(x.nome + ' desligado'); }
   if (M.acao === 'transferir') { const de = x.turno; upd({ turno: M.motivo }); tirarDasEquipes(x.id); registrarLog(`Transferiu ${x.nome} do turno ${de} para o ${M.motivo}`); toast(x.nome + ' agora é do turno ' + M.motivo); }
+  if (M.acao === 'perfil') { const de = x.perfil, volta = ($('c-volta')?.value || ''); if (!ehProg() || !PERFIS[M.motivo]) return; upd({ perfil: M.motivo }); tirarDasEquipes(x.id); registrarLog(`Mudou o perfil de ${x.nome} de ${PERFIS[de]} para ${PERFIS[M.motivo]}${volta ? ' (volta a ' + PERFIS[de] + ' em ' + brISO(volta) + ')' : ''}`); toast(x.nome + ' agora é ' + PERFIS[M.motivo]); }
   recalcCurto(); S.modal = null; render();
 }
 
@@ -5652,7 +5658,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pr
 
 // ---------- eventos ----------
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3000); }
-const lerCampos = () => { const M = S.modal; if (!M) return; if ($('obs-reg')) M.obs = $('obs-reg').value; if ($('outro-nome')) M.outroNome = $('outro-nome').value; if ($('obs-fech')) M.obs = $('obs-fech').value; if ($('hora-retro')) M.hora = $('hora-retro').value; if (M.campos) [['c-desde', 'desde'], ['c-retorno', 'retorno'], ['c-data', 'data'], ['c-nome', 'nome'], ['c-curto', 'curto'], ['c-mat', 'mat'], ['c-turno', 'turno'], ['c-perfil', 'perfil']].forEach(([i, k]) => { if ($(i)) M.campos[k] = $(i).value; }); };
+const lerCampos = () => { const M = S.modal; if (!M) return; if ($('obs-reg')) M.obs = $('obs-reg').value; if ($('outro-nome')) M.outroNome = $('outro-nome').value; if ($('obs-fech')) M.obs = $('obs-fech').value; if ($('hora-retro')) M.hora = $('hora-retro').value; if (M.campos) [['c-desde', 'desde'], ['c-retorno', 'retorno'], ['c-data', 'data'], ['c-nome', 'nome'], ['c-curto', 'curto'], ['c-mat', 'mat'], ['c-turno', 'turno'], ['c-perfil', 'perfil'], ['c-volta', 'volta']].forEach(([i, k]) => { if ($(i)) M.campos[k] = $(i).value; }); };
 
 document.addEventListener('click', async e => {
   $('tt').hidden = true;
