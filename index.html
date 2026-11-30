@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.49';
+const VERSAO = '2.50';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -5581,11 +5581,11 @@ const camTravaHtml = (t, acao) => (l => l.length ? `<div class="aviso-cam" style
   ${l.map(a => `<div style="margin-top:8px"><b>Pos. ${posF(t, a.trem_pos)} · ${esc(a.vagao)}</b> <span class="small">${esc(a.descricao)}</span>${camRetorno(a)}</div>`).join('')}</div>` : '')(camSemRetTrem(t));
 const linhasCam = l => l.map(a => `<br><span style="color:var(--cam)">📷 <b>Câmeras:</b> ${esc(a.descricao)} <span class="muted">(${esc(C(a.por).nome.split(' ')[0])}, ${quandoCam(a.criado_em)})</span></span>${a.retorno ? ` <span class="tag ${CAM_RET[a.retorno][1]}">${CAM_RET[a.retorno][0]}</span>` : ''}`).join('');
 // botões de retorno (lista do técnico e cartão do vagão)
-function camRetorno(a, comObs) {
+function camRetorno(a, comObs = true) {   // v2.50: o campo de observação aparece sempre; é obrigatório no "não localizado"
   const u = camUrl(a.foto);
   return `<div class="cam-ret">${u ? `<a class="cam-mini" href="${esc(u)}" target="_blank" rel="noopener" title="Abrir a foto"><img src="${esc(u)}" alt="Foto da câmera"></a>` : '<span class="cam-mini vazia">📷</span>'}
     <div><div><b>📷 ${esc(a.descricao)}</b></div><div class="small muted">Portal de Câmeras · ${esc(C(a.por).nome)} · ${quandoCam(a.criado_em)}${a.prefixo ? ' · prefixo ' + esc(a.prefixo) : ''}</div>
-    ${comObs ? `<label class="campo" style="margin:6px 0 0">Observação do retorno (opcional)<input id="cam-obs-${a.id}" value="${esc(a.retorno_obs || '')}" autocomplete="off"></label>` : ''}
+    ${comObs ? `<label class="campo" style="margin:6px 0 0">Observação do retorno (obrigatória no “não localizado”)<input id="cam-obs-${a.id}" value="${esc(a.retorno_obs || '')}" autocomplete="off"></label>` : ''}
     <div class="cam-bts">${Object.entries(CAM_RET).map(([k, [l, c]]) => `<button class="btn sm ${a.retorno === k ? 'on-' + c : ''}" data-act="cam-ret" data-id="${a.id}" data-v="${k}">${l}</button>`).join('')}</div></div></div>`;
 }
 
@@ -6327,6 +6327,7 @@ document.addEventListener('click', async e => {
     case 'cam-ret': {
       const id = el.dataset.id, a = Object.values(CAMT.porTrem).flat().find(x => x.id === id); if (!a) return;
       const obs = ($('cam-obs-' + id)?.value ?? a.retorno_obs ?? '').trim();
+      if (v === 'nao_localizado' && obs.length < 5) { toast('Explique o motivo na observação (ex.: vagão carregado, sem acesso, fora do trem)'); $('cam-obs-' + id)?.focus(); return; }
       Object.assign(a, { retorno: v, retorno_obs: obs || null, status: 'retornado', retorno_em: new Date().toISOString(), retorno_por: DB.me.id });
       enviar({ acao: 'rpc', fn: 'cam_retorno', args: { p_id: id, p_retorno: v, p_obs: obs || null }, desc: 'Retorno ao Portal de Câmeras · ' + a.vagao });
       toast('Retorno enviado ao Portal de Câmeras: ' + CAM_RET[v][0]); render(); if (S.modal?.tipo === 'fechar') renderModal(); return;
