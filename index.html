@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.47';
+const VERSAO = '2.48';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -5113,7 +5113,7 @@ function exportar(tipo) {
 const ehCam = () => ['camera', 'camera_sup'].includes(DB.me?.perfil);
 const CAM_DIAS = 7;                                   // apontamento espera até 7 dias o vagão passar por uma ficha
 const CAM_ST = { apontado: ['Apontado', 'neu'], enviado: ['Enviado ao revisor', 'info'], retornado: ['Retornado pelo revisor', 'ok'], concluido: ['Concluído', 'ok'], expirado: ['Expirado', 'warn'] };
-const CAM_RET = { realizado: ['✓ Realizado', 'ok'], nao_existia: ['✗ Defeito não existia', 'bad'], cortado: ['🔧 Vagão desanexado / oficina', 'warn'], nao_localizado: ['? Não localizado / sem acesso', 'neu'] };
+const CAM_RET = { realizado: ['✓ Realizado', 'ok'], nao_existia: ['✗ Defeito não existia', 'bad'], cortado: ['🔧 Vagão desanexado / oficina', 'warn'], nao_tratado: ['⚠ Defeito encontrado, porém não tratado', 'warn'], nao_localizado: ['? Não localizado / sem acesso', 'neu'] };
 const CAM_COMP = [...GRUPOS_NOTA.map(g => g[0]), 'Sapata', 'Engate', 'Mangueira de freio', 'Torneira angular', 'Sistema de descarga'];
 // componente já escolhido na descrição (botão azul)
 const camCompTem = (d, c) => (d || '').toLowerCase().includes(c.toLowerCase());
@@ -5267,11 +5267,11 @@ function camNovo() {
 function camMeus() {
   camGarantir();
   const minhas = CAM.lista.filter(a => a.por === DB.me.id), l = camFiltros(minhas, { ...CAM.f, por: '' }), n = k => minhas.filter(a => camStatus(a) === k).length;
-  const ret = minhas.filter(a => a.retorno), conf = ret.filter(a => ['realizado', 'cortado'].includes(a.retorno)).length, nao = ret.filter(a => a.retorno === 'nao_existia').length;
+  const ret = minhas.filter(a => a.retorno), conf = ret.filter(a => CAM_CONF.includes(a.retorno)).length, nao = ret.filter(a => a.retorno === 'nao_existia').length;
   return camAviso() + `<div class="card"><h2>Minhas ocorrências <span class="dir">${minhas.length} no período</span></h2>
     <div class="cam-busca">${camPeriodo()}<label class="campo">Vagão<input data-cam="vag" value="${esc(CAM.f.vag)}" placeholder="número" inputmode="search" autocomplete="off"></label><span class="bts"><button class="btn" data-act="cam-buscar">↻ Atualizar</button></span></div>
     <div class="chips">${[['', 'Todas ' + minhas.length], ...Object.keys(CAM_ST).map(k => [k, CAM_ST[k][0] + ' ' + n(k)])].map(([k, lb]) => `<button class="chip ${CAM.f.st === k ? 'on' : ''}" data-act="cam-st" data-v="${k}">${lb}</button>`).join('')}</div>
-    ${ret.length ? `<p class="small" style="margin:0 0 6px">Retorno do revisor: <b style="color:var(--ok)">${conf} confirmado(s)</b> (realizado ou desanexado) · <b style="color:var(--bad)">${nao} não existia</b> · ${ret.length - conf - nao} não localizado(s)</p>` : ''}
+    ${ret.length ? `<p class="small" style="margin:0 0 6px">Retorno do revisor: <b style="color:var(--ok)">${conf} confirmado(s)</b> (realizado, desanexado ou encontrado e não tratado) · <b style="color:var(--bad)">${nao} não existia</b> · ${ret.length - conf - nao} não localizado(s)</p>` : ''}
   </div><div class="card">${camLista(l, 'Nenhuma ocorrência com esse filtro.')}</div>`;
 }
 // 4. histórico com filtros (período, vagão, assistente, status, resultado, turno)
@@ -5320,11 +5320,12 @@ const CAM_TIPO_NOMES = [...new Set(CAM_TIPOS.map(x => x[0])), 'Outros'];
 const camTxt = a => semAcento(String(a.descricao || '')).toLowerCase();
 const camTipo = a => (CAM_TIPOS.find(([, f]) => f(camTxt(a))) || ['Outros'])[0];
 const camDuvida = a => /(verificar|possivel|se e uma)/.test(camTxt(a));   // a assistente pediu para conferir: não afirmou o defeito
-const CAM_NA_TAXA = ['realizado', 'cortado', 'nao_existia'];
+const CAM_CONF = ['realizado', 'cortado', 'nao_tratado'];   // v2.48: contam como positivo (confirmam o apontamento)
+const CAM_NA_TAXA = [...CAM_CONF, 'nao_existia'];
 // v1.90: grupos dos indicadores do dashboard; o botão "ver vagões" abre a lista de vagões e trens de cada um
 const CAM_GRUPOS = {
   todos: ['Apontamentos', l => l], enviados: ['Enviados ao revisor', l => l.filter(a => a.enviado_em)], comret: ['Com retorno', l => l.filter(a => a.retorno)],
-  aguard: ['Aguardando retorno', l => l.filter(a => camStatus(a) === 'enviado')], conf: ['Com retorno na taxa de confirmação', l => l.filter(a => ['realizado', 'cortado', 'nao_existia'].includes(a.retorno))],
+  aguard: ['Aguardando retorno', l => l.filter(a => camStatus(a) === 'enviado')], conf: ['Com retorno na taxa de confirmação', l => l.filter(a => CAM_NA_TAXA.includes(a.retorno))],
   ...Object.fromEntries(Object.keys(CAM_ST).map(k => ['st_' + k, [CAM_ST[k][0], l => l.filter(a => camStatus(a) === k)]])),
   ...Object.fromEntries(Object.keys(CAM_RET).map(k => ['ret_' + k, ['Retorno: ' + CAM_RET[k][0].replace(/^\S+ /, ''), l => l.filter(a => a.retorno === k)]])), ret_sem: ['Sem retorno do revisor', l => l.filter(a => !a.retorno)],
   ...Object.fromEntries(TURMAS.map(t => ['tu_' + t, ['Turma ' + t, l => l.filter(a => String(a.turma) === String(t))]])), tu_sem: ['Sem turma', l => l.filter(a => !a.turma)],
@@ -5343,21 +5344,31 @@ function modalCamGrupo(M) {
       <td><span class="tag ${stc}">${stl}</span></td><td>${r ? `<span class="tag ${r[1]}">${r[0]}</span>` : '<span class="muted">–</span>'}</td><td class="small">${esc(C(a.por).nome)}</td><td class="small">${quandoCam(a.criado_em)}</td></tr>`; }).join('')}
     </tbody></table></div><button class="btn" style="margin-top:10px" data-act="cam-grupo-csv" data-v="${M.k}">⬇ Planilha</button>` : '<p class="muted">Nenhum apontamento.</p>'}`;
 }
+// v2.48: tabela dos defeitos encontrados, porém não tratados: para quantificar e entender os casos (tipo de avaria, trem, quem deu o retorno e a observação)
+function camCardNaoTratado(l) {
+  const m = l.filter(a => a.retorno === 'nao_tratado').sort((a, b) => String(b.retorno_em || '').localeCompare(String(a.retorno_em || ''))), na = l.filter(a => CAM_NA_TAXA.includes(a.retorno)).length;
+  const tp = {}; m.forEach(a => { const t = camTipo(a); tp[t] = (tp[t] || 0) + 1; });
+  const resumo = Object.entries(tp).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${esc(t)}: <b>${v}</b>`).join(' · ');
+  return `<div class="card"><h2>Encontrados e não tratados <span class="dir">${m.length}${na ? ' · ' + Math.round(m.length / na * 100) + '% dos retornos na taxa' : ''}</span></h2>
+    ${m.length ? `<p class="small muted" style="margin:0 0 8px">Por tipo de avaria: ${resumo}</p><div class="rolagem alto"><table class="tabela compacta"><thead><tr><th>Vagão</th><th>Trem</th><th>Tipo</th><th>Apontamento</th><th>Observação do revisor</th><th>Retorno por</th><th>Retorno em</th></tr></thead><tbody>
+    ${m.map(a => `<tr><td><button class="btn sm" data-act="cam-eventos" data-id="${a.id}" style="font-weight:800">${esc(a.vagao)}</button></td><td>${esc(a.trem_prefixo || a.prefixo || '–')}</td><td class="small">${esc(camTipo(a))}</td><td class="small" style="min-width:200px">${esc(a.descricao || '–')}</td><td class="small" style="min-width:160px">${a.retorno_obs ? esc(a.retorno_obs) : '<span class="muted">–</span>'}</td><td class="small">${a.retorno_por ? esc(C(a.retorno_por).nome) : '–'}</td><td class="small">${quandoCam(a.retorno_em)}</td></tr>`).join('')}
+    </tbody></table></div><button class="btn" style="margin-top:10px" data-act="cam-grupo-csv" data-v="ret_nao_tratado">⬇ Planilha</button>` : '<p class="muted">Nenhum caso no período.</p>'}</div>`;
+}
 // 5. dashboard: por turma, por assistente, por status e taxa de confirmação
 // v2.01: roscas com o total no miolo, medidor da taxa e funil; toque na fatia ou na legenda abre os vagões
 const COR_CAM_ST = { apontado: 'var(--muted)', enviado: 'var(--s2)', retornado: 'var(--s1)', concluido: 'var(--s3)', expirado: 'var(--s4)' };
-const COR_CAM_RET = { realizado: 'var(--ok)', cortado: 'var(--warn)', nao_existia: 'var(--bad)', nao_localizado: 'var(--muted)' };
+const COR_CAM_RET = { realizado: 'var(--ok)', cortado: 'var(--warn)', nao_tratado: 'var(--warn)', nao_existia: 'var(--bad)', nao_localizado: 'var(--muted)' };
 const COR_TURMA = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
 const camClique = k => `data-act="cam-grupo" data-v="${k}"`;
 function camDash() {
   camGarantir();
   const f = CAM.f, l = camFiltros(CAM.lista, { ...f, st: '', ret: '' }), n = l.length, cont = fn => { const m = {}; l.forEach(a => { const k = fn(a); m[k] = (m[k] || 0) + 1; }); return m; };
-  const env = l.filter(a => a.enviado_em).length, ret = l.filter(a => a.retorno), conf = ret.filter(a => ['realizado', 'cortado'].includes(a.retorno)).length, nao = ret.filter(a => a.retorno === 'nao_existia').length;
+  const env = l.filter(a => a.enviado_em).length, ret = l.filter(a => a.retorno), conf = ret.filter(a => CAM_CONF.includes(a.retorno)).length, nao = ret.filter(a => a.retorno === 'nao_existia').length;
   const aguard = l.filter(a => camStatus(a) === 'enviado').length, exp = l.filter(a => camStatus(a) === 'expirado').length, taxa = conf + nao ? conf / (conf + nao) * 100 : null;
   const porT = cont(a => a.turma || '–'), porA = cont(a => a.por), porS = cont(camStatus), porR = cont(a => a.retorno || 'sem');
-  const confAss = Object.keys(porA).map(id => { const r = l.filter(a => a.por === id && a.retorno), c = r.filter(a => ['realizado', 'cortado'].includes(a.retorno)).length, x = r.filter(a => a.retorno === 'nao_existia').length;
+  const confAss = Object.keys(porA).map(id => { const r = l.filter(a => a.por === id && a.retorno), c = r.filter(a => CAM_CONF.includes(a.retorno)).length, x = r.filter(a => a.retorno === 'nao_existia').length;
     return [C(id).nome, c + x ? Math.round(c / (c + x) * 100) : null, c, x]; }).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
-  const porAss = Object.keys(porA).map(id => { const m = l.filter(a => a.por === id), c = m.filter(a => ['realizado', 'cortado'].includes(a.retorno)).length, x = m.filter(a => a.retorno === 'nao_existia').length;
+  const porAss = Object.keys(porA).map(id => { const m = l.filter(a => a.por === id), c = m.filter(a => CAM_CONF.includes(a.retorno)).length, x = m.filter(a => a.retorno === 'nao_existia').length;
     return { rot: C(id).nome, partes: [c, x, m.length - c - x] }; }).sort((a, b) => b.partes.reduce((s, v) => s + v, 0) - a.partes.reduce((s, v) => s + v, 0));
   const pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
   const funil = [['Apontados', n, 'todos'], ['Enviados ao revisor', env, 'enviados'], ['Com retorno', ret.length, 'comret'], ['Defeito confirmado', conf, 'conf']];
@@ -5379,6 +5390,7 @@ function camDash() {
     <div class="card"><h2>Por assistente <span class="dir">confirmados / não existia / demais</span></h2>${porAss.length ? pilhas(porAss, ['Confirmado', 'Não existia', 'Sem retorno ou não localizado'], ['var(--ok)', 'var(--bad)', 'var(--muted)']) : semDados}</div>
     ${camCardItens(l)}
     ${camCardNaoExistia(l)}
+    ${camCardNaoTratado(l)}
     <div class="card"><h2>Confirmação por assistente <span class="dir">% · com retorno</span></h2>${confAss.length ? `<div class="rolagem"><table class="tabela"><thead><tr><th>Assistente</th><th>Confirmação</th><th>Confirmados</th><th>Não existia</th></tr></thead><tbody>${confAss.map(([nm, p, c, x]) => `<tr><td>${esc(nm)}</td><td><span class="cam-pct"><i style="width:${p}%;background:${p >= 80 ? 'var(--ok)' : p >= 60 ? 'var(--warn)' : 'var(--bad)'}"></i></span><b>${p}%</b></td><td>${c}</td><td>${x}</td></tr>`).join('')}</tbody></table></div>` : semDados}</div>
   </div>`;
 }
@@ -5388,7 +5400,7 @@ function camCardItens(l) {
   const cab = `<div class="card larga"><h2>Itens mais apontados <span class="dir">classificação por tipo de avaria · todos os apontamentos</span></h2>`;
   if (!l.length) return cab + semDados + '</div>';
   const n = l.length, pc = (a, b) => b ? Math.round(a / b * 100) : 0, corC = p => p >= 80 ? 'var(--ok)' : p >= 60 ? 'var(--warn)' : 'var(--bad)';
-  const itens = CAM_TIPO_NOMES.map((t, i) => { const m = l.filter(a => camTipo(a) === t), c = m.filter(a => ['realizado', 'cortado'].includes(a.retorno)).length, x = m.filter(a => a.retorno === 'nao_existia').length,
+  const itens = CAM_TIPO_NOMES.map((t, i) => { const m = l.filter(a => camTipo(a) === t), c = m.filter(a => CAM_CONF.includes(a.retorno)).length, x = m.filter(a => a.retorno === 'nao_existia').length,
       porT = Object.fromEntries(TURMAS.map(u => [u, m.filter(a => String(a.turma) === String(u)).length])); return { t, i, n: m.length, c, x, sem: m.length - c - x, p: c + x ? pc(c, c + x) : null, porT }; })
     .filter(o => o.n).sort((a, b) => b.n - a.n), max = itens[0].n, top3 = itens.slice(0, 3).reduce((s, o) => s + o.n, 0), turmas = camRestrito() ? [] : TURMAS;
   return cab + `<p class="small" style="margin:0 0 10px">Os <b>${n}</b> apontamentos do período agrupados pelo tipo de avaria que o texto descreve. Os 3 itens mais apontados (<b>${itens.slice(0, 3).map(o => o.t).join(', ')}</b>) somam <b>${pc(top3, n)}%</b> do total. Toque em “ver” para abrir os vagões e o texto apontado.</p>
