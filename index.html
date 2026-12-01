@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.52';
+const VERSAO = '2.53';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4468,7 +4468,7 @@ function vistaIndic() {
   </div>`;
 }
 // ---------- v2.14: aba Notas fechadas (análise das sinalizações da revista) ----------
-const NF = { de: isoData(new Date(Date.now() - 29 * 864e5)), ate: isoData(new Date()), turno: null, st: 'todas', ver: 50, l: [], ok: false, erro: '', buscando: false };
+const NF = { de: isoData(new Date(Date.now() - 29 * 864e5)), ate: isoData(new Date()), turno: null, tpGrupo: '', st: 'todas', ver: 50, l: [], ok: false, erro: '', buscando: false };
 const NF_ST = [['Será fechada', 'var(--ok)'], ['Fica aberta', 'var(--warn)'], ['Sem sinalização', 'var(--muted)']];
 const NF_INICIO = '2026-11-14';   // v2.31: 12 e 13/11 foram a implantação da sinalização (trava só a partir da v2.17); o "sem sinalização" desses dias não conta
 const nfSt = x => x.fechar === true ? 0 : x.fechar === false ? 1 : 2;
@@ -4531,6 +4531,8 @@ function vistaNotasFech() {
   const duplas = Object.values(L.reduce((m, x) => { const k = (x.membros || []).slice().sort().join(',') + '|' + x.turno; const o = (m[k] ||= { nome: nfDupla(x), turno: x.turno, p: [0, 0, 0] }); o.p[nfSt(x)]++; return m; }, {}))
     .sort((a, b) => b.p[0] - a.p[0] || b.p.reduce((s, v) => s + v, 0) - a.p.reduce((s, v) => s + v, 0));
   const grupos = nfAgrupa(L, x => x.grupo);
+  const tiposNota = [...new Set(L.map(x => x.tp_nota).filter(Boolean))].sort(), tpG = tiposNota.includes(NF.tpGrupo) ? NF.tpGrupo : '';   // v2.53: filtro por tipo de nota (M1, M2, M8) no quadro Por classificação
+  const gruposTp = tpG ? nfAgrupa(L.filter(x => x.tp_nota === tpG), x => x.grupo) : grupos;
   const nPend = fe.filter(nfPend).length, nAval = fe.filter(nfAguardaVal).length, nRecus = fe.filter(nfRecusada).length, lista = L.filter(x => NF.st === 'todas' || (NF.st === 'pend' ? nfPend(x) : NF.st === 'aval' ? nfAguardaVal(x) : NF.st === 'recus' ? nfRecusada(x) : nfSt(x) === +NF.st)).sort((a, b) => String(b.data_trem).localeCompare(String(a.data_trem)) || String(b.quando).localeCompare(String(a.quando)));
   const leit = [];
   if (grupos[0]?.partes[0]) leit.push(`Classificação com mais notas fechadas: <b>${esc(grupos[0].rot)}</b> (${grupos[0].partes[0]}).`);
@@ -4544,7 +4546,8 @@ function vistaNotasFech() {
     <div class="card"><h2>Sinalização <span class="dir">notas apontadas</span></h2>${rosca(NF_ST.map(([nm, c], k) => [nm, [fe.length, ab.length, sem][k], c, `data-act="nf-st" data-v="${k}"`]), { centro: fmt(n), rot: 'notas' })}</div>
     <div class="card"><h2>Notas que serão fechadas <span class="dir">${porMes ? 'por mês' : 'por dia'}</span></h2>${colunas(tempo, { cor: 'var(--ok)', larg: porMes ? 40 : 26 })}</div>
     <div class="card"><h2>Por sistema</h2>${pilhas(nfAgrupa(L, x => x.sistema || sistemaNota(x.grupo)), nomes, cores)}</div>
-    <div class="card"><h2>Por classificação <span class="dir">componente da nota</span></h2>${pilhas(grupos.slice(0, 15), nomes, cores)}${grupos.length > 15 ? `<p class="small muted" style="margin:6px 0 0">+ ${grupos.length - 15} classificação(ões) com menos notas (veja no Excel).</p>` : ''}</div>
+    <div class="card"><h2>Por classificação <span class="dir">componente da nota</span></h2>
+      <div class="chips" style="margin:0 0 8px">${['', ...tiposNota].map(t => `<button class="chip ${tpG === t ? 'on' : ''}" data-act="nf-tpg" data-v="${esc(t)}">${t || 'Todos os tipos'}</button>`).join('')}</div>${pilhas(gruposTp.slice(0, 15), nomes, cores)}${gruposTp.length > 15 ? `<p class="small muted" style="margin:6px 0 0">+ ${gruposTp.length - 15} classificação(ões) com menos notas (veja no Excel).</p>` : ''}</div>
     <div class="card"><h2>Por turno</h2>${pilhas(nfAgrupa(L, x => 'Turno ' + (x.turno || '?')).sort((a, b) => a.rot.localeCompare(b.rot)), nomes, cores)}</div>
     <div class="card"><h2>Por tipo de nota</h2>${pilhas(nfAgrupa(L, x => x.tp_nota), nomes, cores)}</div>
     <div class="card"><h2>Idade da nota fechada <span class="dir">dias entre a abertura no SAP e a revista</span></h2>${idades.length ? colunas(fxIdade, { cor: 'var(--s2)', larg: 56 }) : semDados}</div>
@@ -5920,6 +5923,7 @@ document.addEventListener('click', async e => {
       toast('📝 ' + (ns.length > 1 ? ns.length + ' notas iguais' : 'Nota ' + ns[0]) + ': será(ão) fechada(s) · ' + NBX_MOT[v]); if (S.modal) renderModal(); break;
     }
     case 'nf-st': NF.st = v; NF.ver = 50; break;
+    case 'nf-tpg': NF.tpGrupo = v; break;
     case 'nf-turno': NF.turno = v; NF.ver = 50; break;
     case 'nf-mais': NF.ver += 100; break;
     case 'nf-buscar': await nfCarregar(true); break;
