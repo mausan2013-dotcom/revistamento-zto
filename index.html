@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.57';
+const VERSAO = '2.58';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1798,8 +1798,8 @@ const ABAS = {
   sup: [['turno', 'Turno'], ['novo', 'Novo trem'], ['equipes', 'Equipes'], ['tecvisao', 'Visão do técnico'], ['gestao', 'Gestão da equipe'], ['apont', 'Apontamentos'], ['histvg', 'Histórico do vagão'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   esp: [['validacao', 'Validação'], ['tecvisao', 'Visão do técnico'], ['planos', 'Planos especiais'], ['relplanos', 'Relatório de planos'], ['validados', 'Validados'], ['itens', 'Itens validados'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   tec: [['meu', 'Meu turno'], ['apont', 'Apontamentos'], ['notas', 'Notas Abertas SAP']],
-  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
-  pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção']],
+  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
+  pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção']],
   vis: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos']],
   cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
   camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']]
@@ -1824,7 +1824,7 @@ const MOD_INFO = {
   turno: ['🚆', 'Trens do turno e andamento da revista'], novo: ['➕', 'Registrar a chegada de um novo trem'], equipes: ['👥', 'Montar as equipes e distribuir os vagões'],
   tecvisao: ['👁', 'Ver a tela como o técnico enxerga'], gestao: ['🧑‍🔧', 'Colaboradores, afastamentos e transferências'], apont: ['📝', 'Apontamentos feitos nos vagões'],
   indic: ['📊', 'Indicadores do mês e do ano'], atrasos: ['⏱', 'Trens que passaram do tempo e os motivos'], freio: ['🛑', 'Vagões com freio isolado'],
-  retidos: ['🚧', 'Vagões retidos e destino'], notas: ['📄', 'Notas abertas no SAP'], notasfech: ['✅', 'Notas já fechadas'],
+  retidos: ['🚧', 'Vagões retidos e destino'], notas: ['📄', 'Notas abertas no SAP'], notasfech: ['✅', 'Notas já fechadas'], pcmfila: ['📥', 'Fechar no SAP em massa as notas validadas'],
   validacao: ['🔎', 'Trens aguardando validação técnica'], planos: ['📋', 'Planos especiais dos vagões'], relplanos: ['📑', 'Relatório de planos especiais'],
   validados: ['🗂', 'Trens já validados'], itens: ['🧩', 'Itens validados e seus resultados'], vagao: ['🔍', 'Passagens e materiais de um vagão'], histvg: ['🚃', 'Pendências e histórico de um vagão: apontamentos, notas, planos e câmeras'],
   geral: ['🏠', 'Visão geral da operação'], temporal: ['📈', 'Evolução ao longo do tempo'], saida: ['🚪', 'Saída do pátio'], equipes_perf: ['🏅', ''],
@@ -4564,6 +4564,119 @@ function vistaNotasFech() {
       </tbody></table></div>${lista.length > NF.ver ? `<button class="btn sm" style="margin-top:8px" data-act="nf-mais">Mostrar mais (${lista.length - NF.ver})</button>` : ''}` : semDados}</div>
   </div>`;
 }
+// ---------- v2.58: Fila do PCM (fechar em massa no SAP) ----------
+// Notas validadas pelo especializado que aguardam o PCM. Fluxo: filtrar -> selecionar o lote -> copiar os números -> encerrar no SAP -> marcar aqui.
+const PF = { l: [], ok: false, erro: '', buscando: false, turno: '', tp: '', grupo: '', q: '', lote: '200', sel: new Set(), ver: 100, hoje: 0, ultimo: null, cola: '', colaRes: null, busy: false };
+const pfNum = x => String(x.nota == null ? '' : x.nota).trim();
+const pfNorm = t => String(t).replace(/\D/g, '').replace(/^0+/, '');
+async function pfCarregar(forca) {
+  if (PF.buscando || (PF.ok && !forca)) return;
+  if (DEMO) { PF.ok = true; return; }
+  PF.buscando = true;
+  try {
+    PF.l = await tudo(() => sb.from('notas_baixa').select('id,vagao,nota,tp_nota,data_nota,grupo,sistema,descricao,turno,data_trem,prefixo,motivo_fechar,validada_por,validada_em').eq('fechar', true).eq('validacao', 'validada').is('fechada_sap_em', null).order('id'));
+    PF.l.sort((a, b) => String(a.data_trem).localeCompare(String(b.data_trem)) || String(a.vagao).localeCompare(String(b.vagao)) || pfNum(a).localeCompare(pfNum(b)));
+    const ini = new Date(); ini.setHours(0, 0, 0, 0);
+    const c = await sb.from('notas_baixa').select('id', { count: 'exact', head: true }).eq('fechar', true).gte('fechada_sap_em', ini.toISOString());
+    PF.hoje = c.count || 0; PF.erro = ''; PF.ok = true;
+    const ids = new Set(PF.l.map(x => x.id)); PF.sel.forEach(i => { if (!ids.has(i)) PF.sel.delete(i); });
+  } catch (e) { PF.erro = e.message || 'erro'; }
+  finally { PF.buscando = false; }
+}
+const pfFiltrada = () => { const q = pfNorm(PF.q), qt = String(PF.q).trim().toLowerCase();
+  return PF.l.filter(x => (!PF.turno || x.turno === PF.turno) && (!PF.tp || x.tp_nota === PF.tp) && (!PF.grupo || x.grupo === PF.grupo)
+    && (!qt || String(x.vagao).toLowerCase().includes(qt) || (q && pfNorm(pfNum(x)).includes(q)))); };
+// marca/desmarca em lote; sem a função 56 instalada, cai para uma nota por vez (6 em paralelo)
+async function pfRpc(ids, fechada) {
+  let feitas = 0;
+  for (let i = 0; i < ids.length; i += 500) {
+    const parte = ids.slice(i, i + 500);
+    const { data, error } = await sb.rpc('fechar_notas_sap_lote', { p_ids: parte, p_fechada: fechada });
+    if (!error) { feitas += +data || 0; continue; }
+    if (!/function|schema cache|could not find/i.test(error.message || '')) throw error;
+    const fila = parte.slice();
+    await Promise.all(Array.from({ length: 6 }, async () => { while (fila.length) { const r = await sb.rpc('fechar_nota_sap', { p_id: fila.shift(), p_fechada: fechada }); if (r.error) throw r.error; feitas++; } }));
+  }
+  return feitas;
+}
+function vistaPcmFila() {
+  if (!nfPodeFechar()) return '<div class="card"><p class="muted">A fila de fechamento no SAP é do PCM e do Programador.</p></div>';
+  if (!PF.ok && !PF.buscando && !PF.erro) pfCarregar().then(render).catch(() => {});
+  const cab = `<div class="card"><h2>Fila do PCM <span class="dir">notas validadas aguardando o fechamento no SAP</span></h2>
+    <p class="small muted" style="margin:0">1) Filtre e <b>selecione o lote</b> · 2) <b>Copie os números</b>, cole no SAP, selecione todas e encerre · 3) Volte e toque em <b>Marcar como fechadas no SAP</b>. Também dá para colar aqui os números que você fechou, para o app conferir e selecionar.</p></div>`;
+  if (PF.erro) return cab + `<div class="card"><p class="nota">Não consegui carregar: ${esc(PF.erro)}</p><button class="btn" data-act="pf-buscar">↻ Tentar de novo</button></div>`;
+  if (!PF.ok) return cab + '<div class="card"><p class="muted">Carregando a fila…</p></div>';
+  const F = pfFiltrada(), selL = PF.l.filter(x => PF.sel.has(x.id)), selN = [...new Set(selL.map(pfNum))].filter(Boolean);
+  const turnos = [...new Set(PF.l.map(x => x.turno).filter(Boolean))].sort(), tipos = [...new Set(PF.l.map(x => x.tp_nota).filter(Boolean))].sort(), grupos = [...new Set(PF.l.map(x => x.grupo).filter(Boolean))].sort();
+  const chip = (act, v, rot, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}">${esc(rot)}</button>`;
+  const filtros = `<div class="card"><div class="chips" style="margin:0 0 8px"><span class="small muted" style="align-self:center">Turno:</span>${[['', 'Todos'], ...turnos.map(t => [t, t])].map(([v, n]) => chip('pf-turno', v, n, PF.turno === v)).join('')}</div>
+    <div class="chips" style="margin:0 0 8px"><span class="small muted" style="align-self:center">Tipo de nota:</span>${[['', 'Todos'], ...tipos.map(t => [t, t])].map(([v, n]) => chip('pf-tp', v, n, PF.tp === v)).join('')}</div>
+    <div class="cam-busca"><label class="campo">Classificação<select data-act="pf-f" data-k="grupo"><option value="">Todas</option>${grupos.map(g => `<option ${PF.grupo === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+      <label class="campo">Vagão ou nota<input type="text" data-act="pf-f" data-k="q" value="${esc(PF.q)}" placeholder="digite e tecle Enter"></label><span class="bts"><button class="btn" data-act="pf-buscar">↻ Atualizar</button></span></div></div>`;
+  const kp = `<div class="kpis">${kpi('Na fila', fmt(PF.l.length), 'validadas, aguardando o SAP')}${kpi('Na lista filtrada', fmt(F.length), fmt(new Set(F.map(pfNum)).size) + ' número(s) de nota')}${kpi('Selecionadas', fmt(selL.length), fmt(selN.length) + ' número(s) de nota')}${kpi('Fechadas hoje', fmt(PF.hoje), 'marcadas no app')}</div>`;
+  const op = [50, 100, 200, 500, 1000].map(n => `<option ${String(n) === String(PF.lote) ? 'selected' : ''}>${n}</option>`).join('');
+  const lote = `<div class="card"><h2>Lote</h2><div class="cam-busca" style="align-items:flex-end"><label class="campo">Selecionar as primeiras<select data-act="pf-f" data-k="lote">${op}</select></label>
+      <span class="bts"><button class="btn" data-act="pf-sel-n" data-v="n" ${F.length ? '' : 'disabled'}>Selecionar as ${Math.min(+PF.lote, F.length)} primeiras</button> <button class="btn" data-act="pf-sel-n" data-v="todas" ${F.length ? '' : 'disabled'}>Selecionar toda a lista (${fmt(F.length)})</button> <button class="btn" data-act="pf-limpar" ${PF.sel.size ? '' : 'disabled'}>Limpar seleção</button></span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="pf-copiar" ${selN.length ? '' : 'disabled'}>📋 Copiar ${fmt(selN.length)} número(s) das notas</button>
+      <button class="btn ok" data-act="pf-fechar" ${selL.length && !PF.busy ? '' : 'disabled'}>${PF.busy ? 'Gravando…' : '✔ Marcar ' + fmt(selL.length) + ' como fechadas no SAP'}</button>
+      ${PF.ultimo ? `<button class="btn" data-act="pf-desfazer" ${PF.busy ? 'disabled' : ''} title="Volta para a fila as notas do último lote marcado">↩ Desfazer o último lote (${fmt(PF.ultimo.length)})</button>` : ''}</div>
+    <p class="small muted" style="margin:8px 0 0">A cópia leva um número por linha, sem repetir (a mesma nota apontada em mais de uma revista conta uma vez). A marcação vale para todas as linhas selecionadas.</p></div>`;
+  const cr = PF.colaRes;
+  const cola = `<div class="card"><h2>Conferir números <span class="dir">opcional</span></h2><textarea id="pf-cola" rows="3" style="width:100%" placeholder="Cole aqui os números das notas que você fechou no SAP (um por linha)">${esc(PF.cola)}</textarea>
+    <div style="margin-top:8px"><button class="btn" data-act="pf-conferir">Conferir e selecionar</button></div>
+    ${cr ? `<p class="small" style="margin:8px 0 0"><b>${fmt(cr.achadas)}</b> número(s) estão na fila e foram selecionados (${fmt(cr.linhas)} linha(s)).${cr.fora.length ? ` <b>${fmt(cr.fora.length)}</b> não estão na fila (já fechados, não validados ou digitados errado): ${esc(cr.fora.slice(0, 12).join(', '))}${cr.fora.length > 12 ? '…' : ''}` : ''}</p>` : ''}</div>`;
+  const tab = F.length ? `<div class="rolagem alto"><table class="tabela"><thead><tr><th></th><th>Nota</th><th>Vagão</th><th>Tipo</th><th>Classificação</th><th>Descrição</th><th>Motivo</th><th>Turno</th><th>Revista</th><th>Validada</th></tr></thead><tbody>
+    ${F.slice(0, PF.ver).map(x => `<tr${PF.sel.has(x.id) ? ' style="background:rgba(31,138,106,.12)"' : ''}><td><input type="checkbox" data-act="pf-sel" data-id="${esc(x.id)}" ${PF.sel.has(x.id) ? 'checked' : ''}></td><td><b>${esc(pfNum(x))}</b></td><td>${esc(x.vagao)}</td><td>${esc(x.tp_nota || '')}</td><td>${esc(x.grupo || '')}</td>
+      <td class="small" style="min-width:200px">${esc(x.descricao || '')}</td><td class="small">${esc(NBX_MOT[x.motivo_fechar] || '–')}</td><td>${esc(x.turno || '')}</td><td>${fmtDiaISO(x.data_trem)}</td><td class="small">${x.validada_por ? esc(C(x.validada_por).nome.split(' ').slice(0, 2).join(' ')) + '<br>' : ''}${x.validada_em ? nfQuando(x.validada_em) : ''}</td></tr>`).join('')}
+    </tbody></table></div>${F.length > PF.ver ? `<button class="btn sm" style="margin-top:8px" data-act="pf-mais">Mostrar mais (${fmt(F.length - PF.ver)})</button>` : ''}` : '<p class="muted" style="margin:0">Nenhuma nota na fila com esses filtros.</p>';
+  return cab + kp + filtros + lote + cola + `<div class="card larga"><h2>Notas <span class="dir">${fmt(F.length)}</span></h2>${tab}</div>`;
+}
+async function pfAcao(a, v, el) {
+  const ta = $('pf-cola'); if (ta) PF.cola = ta.value;
+  switch (a) {
+    case 'pf-turno': PF.turno = v; PF.sel.clear(); PF.ver = 100; break;
+    case 'pf-tp': PF.tp = v; PF.sel.clear(); PF.ver = 100; break;
+    case 'pf-sel': PF.sel.has(el.dataset.id) ? PF.sel.delete(el.dataset.id) : PF.sel.add(el.dataset.id); break;
+    case 'pf-sel-n': { const L = pfFiltrada(), n = v === 'todas' ? L.length : +PF.lote; PF.sel = new Set(L.slice(0, n).map(x => x.id)); PF.ver = Math.max(PF.ver, Math.min(n, 500)); break; }
+    case 'pf-limpar': PF.sel.clear(); break;
+    case 'pf-mais': PF.ver += 100; break;
+    case 'pf-buscar': PF.ok = false; PF.erro = ''; await pfCarregar(true); break;
+    case 'pf-copiar': { const n = [...new Set(PF.l.filter(x => PF.sel.has(x.id)).map(pfNum))].filter(Boolean); if (!n.length) return; await copiarTexto(n.join('\n'), n.length + ' número(s) copiado(s). Cole no SAP, selecione todas e encerre.'); return; }
+    case 'pf-conferir': {
+      const nums = [...new Set(String(PF.cola).split(/[\s,;]+/).map(pfNorm).filter(Boolean))];
+      if (!nums.length) { toast('Cole os números das notas primeiro'); return; }
+      const mapa = {}; PF.l.forEach(x => { (mapa[pfNorm(pfNum(x))] ||= []).push(x.id); });
+      const achadas = nums.filter(n => mapa[n]), fora = nums.filter(n => !mapa[n]);
+      PF.sel = new Set(achadas.flatMap(n => mapa[n])); PF.colaRes = { achadas: achadas.length, linhas: PF.sel.size, fora };
+      PF.turno = ''; PF.tp = ''; PF.grupo = ''; PF.q = ''; break;
+    }
+    case 'pf-fechar': {
+      const alvo = PF.l.filter(x => PF.sel.has(x.id)); if (!alvo.length || PF.busy) return;
+      const un = new Set(alvo.map(pfNum)).size;
+      if (!confirm(`Marcar ${alvo.length} nota(s) (${un} número(s)) como fechadas no SAP?\n\nConfirme que o encerramento já foi feito no SAP.`)) return;
+      const ids = alvo.map(x => x.id);
+      if (DEMO) { PF.l = PF.l.filter(x => !PF.sel.has(x.id)); PF.sel.clear(); toast('(demonstração) ' + ids.length + ' marcadas'); break; }
+      PF.busy = true; render();
+      try {
+        const feitas = await pfRpc(ids, true);
+        const set = new Set(ids); PF.l = PF.l.filter(x => !set.has(x.id)); PF.sel.clear(); PF.colaRes = null; PF.cola = ''; PF.ultimo = ids; PF.hoje += feitas; NF.ok = false;
+        toast('✔ ' + feitas + ' nota(s) marcada(s) como fechadas no SAP' + (feitas < ids.length ? ' (' + (ids.length - feitas) + ' já estavam fechadas)' : ''));
+      } catch (e) { toast('⚠ ' + (/validad/i.test(e.message) ? 'Há nota ainda não validada pelo especializado' : e.message)); await pfCarregar(true); }
+      finally { PF.busy = false; }
+      break;
+    }
+    case 'pf-desfazer': {
+      if (!PF.ultimo?.length || PF.busy) return;
+      if (!confirm('Voltar para a fila as ' + PF.ultimo.length + ' nota(s) do último lote?')) return;
+      PF.busy = true; render();
+      try { const n = await pfRpc(PF.ultimo, false); PF.hoje = Math.max(0, PF.hoje - n); PF.ultimo = null; NF.ok = false; await pfCarregar(true); toast('↩ ' + n + ' nota(s) voltaram para a fila'); }
+      catch (e) { toast('⚠ ' + e.message); }
+      finally { PF.busy = false; }
+      break;
+    }
+  }
+  render();
+}
 async function exportarNF() {
   const L = NF.l.filter(x => !NF.turno || x.turno === NF.turno);
   try { await carregarXlsx(); } catch (e) { toast('⚠ ' + e.message); return; }
@@ -5660,8 +5773,8 @@ const VIEWS = {
   sup: { histvg: vistaHistVagao, turno: supTurno, novo: supNovo, equipes: supEquipes, tecvisao: supVisaoTec, gestao: supGestao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
   tec: { meu: tecMeu, apont: vistaApont, notas: vistaNotas },
   esp: { histvg: vistaHistVagao, validacao: espValidacao, tecvisao: supVisaoTec, planos: espPlanos, relplanos: espRelPlanos, validados: espValidados, itens: espItens, vagao: progVagao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
-  prog: { histvg: vistaHistVagao, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
-  pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camtrem: camTrem },
+  prog: { histvg: vistaHistVagao, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
+  pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camtrem: camTrem },
   vis: { geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, freio: vistaFreio, retidos: vistaRetidos },
   cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem },
   camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camescala: camEscala, camtrem: camTrem }
@@ -5959,6 +6072,7 @@ document.addEventListener('click', async e => {
       toast(acao === 'validar' ? (alvo.length > 1 ? alvo.length + ' notas validadas: seguem para o PCM' : 'Nota ' + alvo[0].nota + ' validada: segue para o PCM') : acao === 'recusar' ? 'Nota ' + alvo[0].nota + ' recusada: não vai para o PCM' : 'Validação desfeita'); break;
     }
     case 'exportar-nf': exportarNF(); return;
+    case 'pf-turno': case 'pf-tp': case 'pf-sel': case 'pf-sel-n': case 'pf-limpar': case 'pf-mais': case 'pf-buscar': case 'pf-copiar': case 'pf-conferir': case 'pf-fechar': case 'pf-desfazer': await pfAcao(a, v, el); return;
     case 'fila-mover': {
       const t = tremPorId(el.dataset.id), f = filaTurno(t.turno), k = f.indexOf(t), j = k + +v;
       if (j < 0 || j >= f.length) return;
@@ -6434,7 +6548,8 @@ document.addEventListener('change', async e => {
     else { CAM.f[ck] = v; render(); } return; }
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, N = S.novo, M = S.modal;
-  if (a === 'f') { F[el.dataset.k] = el.value; render(); }
+  if (a === 'pf-f') { const k = el.dataset.k; PF[k] = el.value; if (k !== 'lote') { PF.sel.clear(); PF.ver = 100; } render(); }
+  else if (a === 'f') { F[el.dataset.k] = el.value; render(); }
   else if (a === 'at') { AT[el.dataset.k] = el.value; render(); }
   else if (a === 'sp') { SP[el.dataset.k] = el.value; render(); }
   else if (a === 'sp-arq') { const arq = el.files[0]; el.value = ''; if (!arq) return; SP.enviando = true; render(); toast('Lendo e enviando a planilha…');
