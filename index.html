@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.53';
+const VERSAO = '2.54';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4468,7 +4468,7 @@ function vistaIndic() {
   </div>`;
 }
 // ---------- v2.14: aba Notas fechadas (análise das sinalizações da revista) ----------
-const NF = { de: isoData(new Date(Date.now() - 29 * 864e5)), ate: isoData(new Date()), turno: null, tpGrupo: '', st: 'todas', ver: 50, l: [], ok: false, erro: '', buscando: false };
+const NF = { de: isoData(new Date(Date.now() - 29 * 864e5)), ate: isoData(new Date()), turno: null, tpGrupo: '', tpLista: '', st: 'todas', ver: 50, l: [], ok: false, erro: '', buscando: false };
 const NF_ST = [['Será fechada', 'var(--ok)'], ['Fica aberta', 'var(--warn)'], ['Sem sinalização', 'var(--muted)']];
 const NF_INICIO = '2026-11-14';   // v2.31: 12 e 13/11 foram a implantação da sinalização (trava só a partir da v2.17); o "sem sinalização" desses dias não conta
 const nfSt = x => x.fechar === true ? 0 : x.fechar === false ? 1 : 2;
@@ -4533,7 +4533,7 @@ function vistaNotasFech() {
   const grupos = nfAgrupa(L, x => x.grupo);
   const tiposNota = [...new Set(L.map(x => x.tp_nota).filter(Boolean))].sort(), tpG = tiposNota.includes(NF.tpGrupo) ? NF.tpGrupo : '';   // v2.53: filtro por tipo de nota (M1, M2, M8) no quadro Por classificação
   const gruposTp = tpG ? nfAgrupa(L.filter(x => x.tp_nota === tpG), x => x.grupo) : grupos;
-  const nPend = fe.filter(nfPend).length, nAval = fe.filter(nfAguardaVal).length, nRecus = fe.filter(nfRecusada).length, lista = L.filter(x => NF.st === 'todas' || (NF.st === 'pend' ? nfPend(x) : NF.st === 'aval' ? nfAguardaVal(x) : NF.st === 'recus' ? nfRecusada(x) : nfSt(x) === +NF.st)).sort((a, b) => String(b.data_trem).localeCompare(String(a.data_trem)) || String(b.quando).localeCompare(String(a.quando)));
+  const tpL = tiposNota.includes(NF.tpLista) ? NF.tpLista : '', nPend = fe.filter(nfPend).length, nAval = fe.filter(nfAguardaVal).length, nRecus = fe.filter(nfRecusada).length, lista = L.filter(x => (!tpL || x.tp_nota === tpL) && (NF.st === 'todas' || (NF.st === 'pend' ? nfPend(x) : NF.st === 'aval' ? nfAguardaVal(x) : NF.st === 'recus' ? nfRecusada(x) : nfSt(x) === +NF.st))).sort((a, b) => String(b.data_trem).localeCompare(String(a.data_trem)) || String(b.quando).localeCompare(String(a.quando)));
   const leit = [];
   if (grupos[0]?.partes[0]) leit.push(`Classificação com mais notas fechadas: <b>${esc(grupos[0].rot)}</b> (${grupos[0].partes[0]}).`);
   const piorG = grupos.filter(g => g.partes[0] + g.partes[1] >= 3).sort((a, b) => b.partes[1] / (b.partes[0] + b.partes[1]) - a.partes[1] / (a.partes[0] + a.partes[1]))[0];
@@ -4557,6 +4557,7 @@ function vistaNotasFech() {
     <div class="card larga"><h2>Notas <span class="dir">${fmt(lista.length)}</span></h2>
       <div class="chips" style="margin:0 0 8px">${[['todas', 'Todas', n], ...NF_ST.map(([nm], k) => [String(k), nm, [fe.length, ab.length, sem][k]]), ['aval', 'Aguardando validação', nAval], ['pend', 'Validadas · aguardando fechar no SAP', nPend], ['recus', 'Recusadas', nRecus]].map(([k, nm, q]) => `<button class="chip ${NF.st === k ? 'on' : ''}" data-act="nf-st" data-v="${k}">${nm} (${q})</button>`).join('')}
         ${(q => q ? `<button class="btn sm primary" data-act="nf-val-lote" style="margin-left:auto" title="Valida as notas aguardando do seu turno que estão na lista abaixo (respeita o filtro de turno e de datas)">✓ Validar as ${q} aguardando da lista</button>` : '')(lista.filter(x => nfAguardaVal(x) && nfPodeValidar(x)).length)}<button class="btn sm" data-act="exportar-nf" style="margin-left:${lista.some(x => nfAguardaVal(x) && nfPodeValidar(x)) ? '0' : 'auto'}">⬇ Excel (${fmt(n)})</button></div>
+      <div class="chips" style="margin:0 0 8px"><span class="small muted" style="align-self:center">Tipo de nota:</span>${['', ...tiposNota].map(t => `<button class="chip ${tpL === t ? 'on' : ''}" data-act="nf-tpl" data-v="${esc(t)}">${t || 'Todos'}</button>`).join('')}</div>
       ${lista.length ? `<div class="rolagem alto"><table class="tabela"><thead><tr><th>Data</th><th>Trem</th><th>Vagão</th><th>Nota</th><th>Classificação</th><th>Sistema</th><th>Descrição</th><th>Turno</th><th>Dupla</th><th>Sinalização</th><th>Validação / SAP</th></tr></thead><tbody>
       ${lista.slice(0, NF.ver).map(x => `<tr><td>${fmtDiaISO(x.data_trem)}</td><td>${esc(x.prefixo || '')}</td><td><b>${esc(x.vagao)}</b></td><td>${esc(x.nota)}<br><span class="small muted">${esc(x.tp_nota || '')} ${x.data_nota ? 'de ' + fmtDiaISO(x.data_nota) : ''}</span></td><td>${esc(x.grupo || '')}</td><td>${esc(x.sistema || sistemaNota(x.grupo))}</td>
         <td class="small" style="min-width:200px">${esc(x.descricao || '')}</td><td>${esc(x.turno || '')}</td><td class="small">${esc(nfDupla(x))}</td><td>${x.fechar == null ? '<span class="tag">sem sinalização</span>' : tagNbx({ f: x.fechar, m: x.motivo_fechar })}${x.por ? `<br><span class="small muted">${esc(C(x.por).nome)}</span>` : ''}</td><td>${nfSapCel(x)}</td></tr>`).join('')}
@@ -5923,6 +5924,7 @@ document.addEventListener('click', async e => {
       toast('📝 ' + (ns.length > 1 ? ns.length + ' notas iguais' : 'Nota ' + ns[0]) + ': será(ão) fechada(s) · ' + NBX_MOT[v]); if (S.modal) renderModal(); break;
     }
     case 'nf-st': NF.st = v; NF.ver = 50; break;
+    case 'nf-tpl': NF.tpLista = v; NF.ver = 50; break;
     case 'nf-tpg': NF.tpGrupo = v; break;
     case 'nf-turno': NF.turno = v; NF.ver = 50; break;
     case 'nf-mais': NF.ver += 100; break;
