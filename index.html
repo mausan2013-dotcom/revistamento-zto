@@ -46,6 +46,7 @@ header.top { position: sticky; top: 0; z-index: 5; background: var(--bar); color
 .top-linha { display: flex; align-items: center; gap: 10px; max-width: 1180px; margin: 0 auto; }
 header.top .logo { height: 20px; width: auto; color: var(--title); flex: none; }
 header.top .divisor { width: 1px; height: 28px; background: var(--line); }
+.dupla-linha .fora-gab { flex-basis: 100%; grid-column: 1 / -1; margin: 4px 0 0; }
 header.top h1 { font-size: 18px; margin: 0; font-weight: 800; line-height: 1.15; }
 header.top .sub { font-size: 12px; color: var(--muted); font-weight: 600; display: block; text-transform: uppercase; letter-spacing: .5px; }
 header.top .quem { margin-left: auto; text-align: right; font-size: 13px; color: var(--muted); font-weight: 600; }
@@ -712,7 +713,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.60';
+const VERSAO = '2.61';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -827,7 +828,7 @@ const MOTIVOS_NAO_REV = ['Condições climáticas', MOTIVO_CARREGADO, 'Falta tem
 // motivos de trem acima do tempo padrão: os principais do histórico do Forms (out/2026), do mais para o menos frequente
 const MOTIVOS_ATRASO = ['Troca de material (sapata, pino T, trava, chaveta)', 'Movimentação / manobra de trens nas linhas', 'Aguardando autorização para transpor linha',
   'Avaria / normalização de vagão', 'Equipe em outro trem / trens chegando juntos', 'Inspeções adicionais (rodeiro, bandagem, friso, plano especial)',
-  'Equipe reduzida ou em intervalo', 'Chuva / condições climáticas', 'Troca de turno / DDS', 'Outro (descrever nas observações)'];
+  'Equipe reduzida ou em intervalo', 'Chuva / condições climáticas', 'Troca de turno / DDS', 'Sem tração', 'Sem equipagem', 'Outro (descrever nas observações)'];
 // histórico (texto livre do Forms): classifica pelas palavras do texto, na mesma lista
 const REGRAS_ATRASO = [[2, /transp|tranp|trasp|trampor|tronp|autoriza/], [4, /finaliz|ainda (estar |estava )?atuando|atuando (em|na|no) |mesmo (tempo|horario)|chegaram|chegou junto|equipe anterior|outra composi|prioridade/],
   [1, /moviment|manobra|partida|partir|entrada d|entrando|entrou|entrado|passagem d|chegada d|parada d|posicionar|aguardando (a )?composi|carregado|corta e entrega/],
@@ -838,9 +839,9 @@ function motivoAtraso(r) {
   if (r.motAtraso) return r.motAtraso;
   const s = (r.desvObs + ' ' + (r.obsFech || '')).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   if (s.replace(/[^a-z]/g, '').length < 4) return 'Sem justificativa';
-  const k = REGRAS_ATRASO.find(([, re]) => re.test(s)); return MOTIVOS_ATRASO[k ? k[0] : 9];
+  const k = REGRAS_ATRASO.find(([, re]) => re.test(s)); return k ? MOTIVOS_ATRASO[k[0]] : OUTRO_ATRASO;
 }
-const OUTRO_ATRASO = MOTIVOS_ATRASO[9];
+const OUTRO_ATRASO = MOTIVOS_ATRASO[MOTIVOS_ATRASO.length - 1];
 // tempo do trem ao fechar: do 1º início ao último término das equipes (ou agora)
 // tempo de revisão: da hora em que a composição foi entregue para revisão até o término, os dois apontados pelo líder.
 // As horas ficam só como HH:MM; difMin soma 24 h quando o término é menor (entregue 23:50, término 00:35 = 45 min).
@@ -919,7 +920,7 @@ function montarTrem(t, eqs, regs, dsv, pex = [], par = []) {
   const tr = { id: t.id, prefixo: t.prefixo, data: deISO(t.data), dataISO: t.data, turno: t.turno, liderId: t.lider_id, lider: t.lider_id ? C(t.lider_id).nome : liderDe(t.turno), linha: t.linha, chegada: hm(t.chegada) || '–',
     vagoes: vag.map(v => v.cod), posFicha: vag.length && vag.every(v => v.pos != null) ? vag.map(v => v.pos) : null, restr: t.restricoes || {}, fichaNome: t.ficha_nome,
     status: t.status, backup: t.lider_backup || '', motivoNao: t.motivo_nao || '', motivoParcial: t.motivo_parcial || '', obsFech: t.obs_fechamento || '', motAtraso: t.motivo_atraso || '', os: t.os || '', inicio: ini, fim, durMin: ini && fim ? difMin(ini, fim) : 0,
-    dist: eqs.sort((a, b) => a.numero - b.numero).map(e => ({ rowId: e.id, n: e.numero, membros: e.membros, ini: e.ini, fim: e.fim, comeco: e.comeco || null, inicio: hm(e.inicio), termino: hm(e.termino) })),
+    dist: eqs.sort((a, b) => a.numero - b.numero).map(e => ({ rowId: e.id, n: e.numero, membros: e.membros, ini: e.ini, fim: e.fim, comeco: e.comeco || null, inicio: hm(e.inicio), termino: hm(e.termino), foraGab: e.fora_gabarito || null })),
     reg: Object.fromEntries(regs.map(r => [r.posicao, regDe(r)])),
     desvios: dsv.sort((a, b) => a.ini.localeCompare(b.ini)).map(d => ({ id: d.id, ini: hm(d.ini), fim: hm(d.fim), motivo: d.motivo, obs: d.obs || '' })),
     validacao: { status: t.validacao, por: t.validado_por ? C(t.validado_por).nome : '', em: t.validado_em, parecer: t.parecer || '', corrigidos: regs.filter(r => r.val === 'corrigido').length } };
@@ -1987,6 +1988,8 @@ function sobrepostas(t) {
     if (ini <= fim && pend) out.push({ a: Math.min(x.n, y.n), b: Math.max(x.n, y.n), ini, fim }); }));
   return out;
 }
+// v2.61: o líder marca quem entregou o físico e já saiu do gabarito da via (uma marca por equipe, com a hora)
+const caixaGab = (t, d, i) => `<label class="radio fora-gab"><input type="checkbox" data-act="fora-gab" data-id="${t.id}" data-i="${i}" ${d.foraGab ? 'checked' : ''}> <span>${d.foraGab ? `<b style="color:var(--ok)">Fora de Gabarito</b> <span class="small muted">· ${horaDe(d.foraGab)}</span>` : 'Fora de Gabarito'}</span></label>`;
 function cardTrem(t) {
   const ins = inspecionados(t), pct = t.vagoes.length ? ins / t.vagoes.length * 100 : 0, pronto = t.dist.length && t.dist.every(d => d.termino);
   const aberto = t.desvios.find(d => !d.fim);
@@ -2010,7 +2013,7 @@ function cardTrem(t) {
     const pendR = retirada ? (() => { let n = 0; for (let q = d.ini; q <= d.fim; q++) if (!t.reg[q] || t.reg[q].st === 'pend') n++; return n; })() : 0;
     const st = retirada ? `<span class="tag neu">Retirada às ${d.termino} · ${proprios} vagão(ões) feitos</span>`
       : d.termino ? `<span class="tag ok">Terminou ${d.termino}</span>` : d.inicio ? `<span class="tag neu">Desde ${d.inicio}</span>` : naFila(t, d) ? '<span class="tag neu">Na fila</span>' : '<span class="tag warn">Não iniciou</span>';
-    return `<div class="dupla-linha"><div><span class="nome">Equipe ${d.n}</span>${extra ? ' <span class="tag info">faixa extra</span>' : ''} <span class="small muted">${esc(nomesEquipe(d.membros))}</span><br><span class="small muted">${t.posFicha ? 'Posições' : 'Vagões'} ${posF(t, d.ini)} a ${posF(t, d.fim)}${d.comeco > d.ini ? ` (começou na ${posF(t, d.comeco)})` : ''} · ${p.n}/${p.total}${p.int ? ` · ${p.int} c/ intervenção` : ''}${p.oc ? ` · <b style="color:var(--bad)">${p.oc} ocorrência(s)</b>` : ''}${txApoio ? `<br><b style="color:var(--info)">${txApoio}</b>` : ''}</span></div><div>${st}${t.status === 'andamento' && !d.termino ? ` <button class="btn sm" data-act="editar-eq" data-id="${t.id}" data-i="${i}" title="Trocar integrantes só neste trem">✏ Editar</button>` : ''}${t.status === 'andamento' && d.termino && !retirada && doTurnoD ? ` <button class="btn sm" data-act="reabrir-bloco" data-id="${t.id}" data-i="${i}" title="O técnico encerrou por engano? Reabre o bloco no celular da equipe, com a mesma faixa e os registros">↩ Reabrir bloco</button>` : ''}</div>${barra(p.n / p.total * 100)}${retirada && t.status === 'andamento' && doTurnoD && pendR ? `<button class="btn sm reaplicar" data-act="reaplicar-eq" data-id="${t.id}" data-i="${i}" title="Retirou por engano? Devolve os vagões que faltam para esta equipe">↩ Reaplicar a Equipe ${d.n} · ${pendR} vagão(ões) voltam para ela</button>` : ''}</div>`; }).join('');
+    return `<div class="dupla-linha"><div><span class="nome">Equipe ${d.n}</span>${extra ? ' <span class="tag info">faixa extra</span>' : ''} <span class="small muted">${esc(nomesEquipe(d.membros))}</span><br><span class="small muted">${t.posFicha ? 'Posições' : 'Vagões'} ${posF(t, d.ini)} a ${posF(t, d.fim)}${d.comeco > d.ini ? ` (começou na ${posF(t, d.comeco)})` : ''} · ${p.n}/${p.total}${p.int ? ` · ${p.int} c/ intervenção` : ''}${p.oc ? ` · <b style="color:var(--bad)">${p.oc} ocorrência(s)</b>` : ''}${txApoio ? `<br><b style="color:var(--info)">${txApoio}</b>` : ''}</span></div><div>${st}${t.status === 'andamento' && !d.termino ? ` <button class="btn sm" data-act="editar-eq" data-id="${t.id}" data-i="${i}" title="Trocar integrantes só neste trem">✏ Editar</button>` : ''}${t.status === 'andamento' && d.termino && !retirada && doTurnoD ? ` <button class="btn sm" data-act="reabrir-bloco" data-id="${t.id}" data-i="${i}" title="O técnico encerrou por engano? Reabre o bloco no celular da equipe, com a mesma faixa e os registros">↩ Reabrir bloco</button>` : ''}</div>${barra(p.n / p.total * 100)}${retirada && t.status === 'andamento' && doTurnoD && pendR ? `<button class="btn sm reaplicar" data-act="reaplicar-eq" data-id="${t.id}" data-i="${i}" title="Retirou por engano? Devolve os vagões que faltam para esta equipe">↩ Reaplicar a Equipe ${d.n} · ${pendR} vagão(ões) voltam para ela</button>` : ''}${t.dist.findIndex(x => x.n === d.n) === i ? caixaGab(t, d, i) : ''}</div>`; }).join('');
   return `<div class="card">
     <h2>${(k => k >= 0 ? `<span class="fila-n pequeno">${k + 1}º</span>` : '')(filaTurno(t.turno).indexOf(t))} Trem ${esc(t.prefixo)} ${t.naoEnviado ? '<span class="tag warn">⏳ ainda não está no sistema</span>' : ''}<span class="dir">${esc(t.linha)}</span></h2>
     <div class="os-linha">${t.os ? `<span class="os-tag">OS <b>${esc(t.os)}</b></span>` : '<span class="small muted">OS não informada</span>'}<button class="btn sm" data-act="editar-os" data-id="${t.id}">✏ ${t.os ? 'Corrigir' : 'Informar'} OS</button></div>${(a => a ? alcFaixa(a, t) : '')((alcGarantir(), alcDoTrem(t)))}
@@ -6476,6 +6479,12 @@ document.addEventListener('click', async e => {
     case 'esp-filtro': S.espFiltro = v; break;
     case 'ap-tipo': S.apTipo = v; break;
     case 'validar-trem': S.valTrem = el.dataset.id; break;
+    case 'fora-gab': {
+      const t = tremPorId(el.dataset.id), d = t?.dist[+el.dataset.i]; if (!d) return;
+      d.foraGab = el.checked ? new Date().toISOString() : null;
+      enviar({ tabela: 'trem_equipes', acao: 'update', dados: { fora_gabarito: d.foraGab }, filtro: [['id', 'eq', d.rowId]], desc: 'Fora de Gabarito da Equipe ' + d.n + ' do trem ' + t.prefixo });
+      toast('Equipe ' + d.n + (d.foraGab ? ' fora de gabarito' : ': marca retirada')); break;
+    }
     case 'demo-entrar': {
       if (!podeDemo()) return;
       if (!confirm('Entrar no modo demonstração?\n\n• A tela passa a mostrar pessoas e trens fictícios do turno de serviço.\n• Nada do que você fizer é gravado no sistema.\n• Para voltar aos dados reais, toque em “Sair da demonstração”.')) return;
