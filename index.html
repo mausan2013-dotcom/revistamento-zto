@@ -712,7 +712,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.59';
+const VERSAO = '2.60';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1703,9 +1703,15 @@ function redividirDe(t, i, s) {
   if (dono(s)) return { erro: `Esse vagão está na faixa da Equipe ${dono(s).n}, que já começou. Escolha outro ou fale com o líder.` };
   const pos = []; for (let p = 1; p <= N; p++) if (!dono(p)) pos.push(p);
   const tam = Math.ceil(pos.length / (livres.length + 1));
-  let ini = s, fim = s; while (fim < N && !dono(fim + 1) && fim - s + 1 < tam) fim++;
+  // v2.60: sobra pequena (menos de meio bloco) antes ou depois do bloco não vira faixa de outra equipe, fica com quem
+  // começa, que anda do vagão escolhido até o fim da faixa e volta para o resto (caso do I49 de 04/12: 2 vagões para uma equipe, 50 para outra)
+  let a = s, b = s; while (a > 1 && !dono(a - 1)) a--; while (b < N && !dono(b + 1)) b++;   // trecho livre onde está o vagão
+  let ini = s - a < tam / 2 ? a : s, fim = Math.min(b, ini + tam - 1);
+  if (fim - ini + 1 < tam) ini = Math.max(a, fim - tam + 1);       // bateu no fim do trecho: completa o bloco para trás
+  if (ini - a < tam / 2) ini = a;
+  if (b - fim < tam / 2) fim = b;
   const seg = []; let cur = null;                                  // trechos que sobram (sem equipe que já começou)
-  for (const p of pos) { if (p >= s && p <= fim) { cur = null; continue; } if (cur && p === cur[1] + 1) cur[1] = p; else seg.push(cur = [p, p]); }
+  for (const p of pos) { if (p >= ini && p <= fim) { cur = null; continue; } if (cur && p === cur[1] + 1) cur[1] = p; else seg.push(cur = [p, p]); }
   const len = j => seg[j][1] - seg[j][0] + 1, feito = j => { for (let p = seg[j][0]; p <= seg[j][1]; p++) if (!t.reg[p]) return false; return true; };
   const cont = seg.map(() => 0), ord = seg.map((x, j) => j).filter(j => !feito(j)).sort((a, b) => len(b) - len(a));
   let sobra = livres.length;
@@ -2926,7 +2932,7 @@ function modalComeco(M) {
     <button class="btn big" data-act="comeco-ver">Ver nova divisão</button>
     ${M.msg ? `<p class="small" style="color:var(--bad);font-weight:700">${esc(M.msg)}</p>` : ''}
     ${pl && !pl.erro ? `<div class="secao" style="margin-top:14px">Nova divisão</div>
-      <p class="small muted" style="margin:0 0 6px">Você anda do <b>${esc(t.vagoes[M.s - 1])}</b> para o fim da composição. Equipes que já começaram não mudam.</p>
+      <p class="small muted" style="margin:0 0 6px">Você anda do <b>${esc(t.vagoes[M.s - 1])}</b> para o fim da sua faixa${pl.faixas[0].ini < M.s ? ' e depois volta para os vagões que ficaram antes dele' : ''}. Equipes que já começaram não mudam.</p>
       <table class="tabela compacta"><thead><tr><th>Equipe</th><th>Faixa</th><th class="num">Vagões</th></tr></thead><tbody>
       ${[...pl.faixas.map(f => ({ ...f, novo: true })), ...pl.fixos].sort((a, b) => a.ini - b.ini).map(f => `<tr${f.id === d.rowId ? ' style="font-weight:700"' : ''}><td>Equipe ${f.n}${f.id === d.rowId ? ' (você)' : f.novo ? '' : ' <span class="small muted">já começou</span>'}</td><td>${posF(t, f.ini)} a ${posF(t, f.fim)}${f.comeco > f.ini ? ` <span class="small muted">(começa na ${posF(t, f.comeco)})</span>` : ''}</td><td class="num">${f.fim - f.ini + 1}</td></tr>`).join('')}</tbody></table>
       <p class="small muted">As outras equipes veem a faixa nova no celular delas e o líder é avisado. Precisa de internet.</p>
