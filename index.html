@@ -713,7 +713,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.61';
+const VERSAO = '2.62';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4918,20 +4918,20 @@ function trensFiltrados() {
   return fechadosT().filter(t => t.dataISO >= a && t.dataISO <= b && (F.turno === 'todos' || t.turno === F.turno) && (F.linha === 'todas' || t.linha === F.linha)
     && (F.prefixo === 'todos' || t.prefixo === F.prefixo) && (F.rev === 'todos' || (F.rev === 'sim') === (t.status === 'concluido')));
 }
-// empresa de cada vagão (arquivo vagoes-empresa.json, gerado da planilha "EMPRESA DOS VAGÕES"); baixa só quando precisa
+// empresa de cada vagão (arquivo vagoes-empresa.json: planilha "EMPRESA DOS VAGÕES" + base Z851 do SAP, v2.62; "" = vagão sem empresa no cadastro); baixa só quando precisa
 const EMP = { mapa: null, semDv: null, num: null, carregando: false };
 async function carregarEmpresas() {
   if (EMP.mapa || EMP.carregando) return; EMP.carregando = true;
   try {
     const m = await (await fetch('vagoes-empresa.json', { cache: 'no-cache' })).json(), semDv = {}, num = {};
-    Object.entries(m).forEach(([k, v]) => { const a = k.slice(0, 10), b = k.slice(4, 10); semDv[a] = semDv[a] === undefined || semDv[a] === v ? v : null; num[b] = num[b] === undefined || num[b] === v ? v : null; });
+    Object.entries(m).forEach(([k, v]) => { if (!v) return; const a = k.slice(0, 10), b = k.slice(4, 10); semDv[a] = semDv[a] === undefined || semDv[a] === v ? v : null; num[b] = num[b] === undefined || num[b] === v ? v : null; });
     Object.assign(EMP, { mapa: m, semDv, num }); if (!digitando()) render(); else if ($('cam-vag-dica')) camAtualizaVag();
   } catch { EMP.carregando = false; }
 }
 // código exato; senão ignora o dígito final; senão só o número (só quando não há dúvida) -> marcado como aproximado
 function empresaDe(cod) {
   if (!EMP.mapa || !cod) return null;
-  if (EMP.mapa[cod]) return { e: EMP.mapa[cod], aprox: false };
+  if (Object.hasOwn(EMP.mapa, cod)) return EMP.mapa[cod] ? { e: EMP.mapa[cod], aprox: false } : null;   // vagão no cadastro sem empresa: não chuta pelo número
   const sd = /^[A-Z]{3} \d{6}/.test(cod) ? EMP.semDv[cod.slice(0, 10)] : null; if (sd) return { e: sd, aprox: true };
   const n = (cod.match(/(\d{6})-?\d?$/) || [])[1], e = n && EMP.num[n]; return e ? { e, aprox: true } : null;
 }
@@ -5367,7 +5367,7 @@ function camLista(l, vazio) {
 }
 
 // 1. formulário: foto + vagão + descrição (obrigatórios); data, hora, turno e assistente entram sozinhos
-// vagão conferido no cadastro (vagoes-empresa.json, planilha EMPRESA DOS VAGÕES, v1.68): só salva vagão que existe
+// vagão conferido no cadastro (vagoes-empresa.json, planilha EMPRESA DOS VAGÕES, v1.68, + base Z851, v2.62): só salva vagão que existe
 function camVagCheck(v) {
   const n = vagNum(v), L = String(v || '').toUpperCase().replace(/[^A-Z]/g, '');
   if (!String(v || '').trim()) return { st: 'vazio' };
