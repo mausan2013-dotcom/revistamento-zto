@@ -214,6 +214,13 @@ label.campo textarea { min-height: 120px; font-family: ui-monospace, Menlo, mono
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --info: #7cc8f2; --info-bg: #0d3a5c; --heat: 50, 166, 230; } }
 .tag.info { background: var(--info-bg); color: var(--info); }
 .alerta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--warn-bg); color: var(--warn); border-radius: var(--radius-sm); padding: 8px 10px; margin: 10px 0 2px; font-size: 14px; }
+/* v2.63: tela dos técnicos de planos especiais */
+.ded-vag { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; background: var(--card); }
+.ded-cab { margin: 0 0 4px; }
+.ded-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px dashed var(--line); }
+.ded-linha:first-of-type { border-top: 0; }
+.ded-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 280px; justify-content: flex-end; }
+.ded-acoes .inp { flex: 1 1 200px; min-height: 36px; font-size: 14px; }
 .secao { font-size: 13px; font-weight: 800; color: var(--title); text-transform: uppercase; letter-spacing: .5px; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .grade-sap { display: grid; grid-template-columns: 28px repeat(4, 1fr); gap: 6px; align-items: center; margin-bottom: 4px; }
 .grade-sap > b { text-align: center; font-size: 13px; color: var(--muted); }
@@ -713,7 +720,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.62';
+const VERSAO = '2.63';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -849,7 +856,7 @@ const MAX_REV = 12 * 60;                                     // acima disso a ho
 const horaFutura = h => difMin(h, agora()) > MAX_REV;      // "23:50" digitado às 23:40 daria 23 h 50 de revisão
 const MOTIVOS_DESVIO = ['Aguardando partida / entrada de trem', 'Sem autorização para transpor linha', 'Intervenção mecânica em vagão', 'Equipe em intervalo', 'Falha de comunicação', 'Manobra da composição', 'Outro'];
 const MOTIVOS_AFAST = ['Atestado médico', 'Férias', 'Licença', 'Afastamento INSS', 'Treinamento', 'Outro'];
-const PERFIS = { tecnico: 'Técnico', supervisor: 'Supervisor', especializado: 'Especializado', programador: 'Programador', pcm: 'PCM/Eng', visualizador: 'Visualizador', camera: 'Assistente Câmeras', camera_sup: 'Supervisor Câmeras' };
+const PERFIS = { tecnico: 'Técnico', supervisor: 'Supervisor', especializado: 'Especializado', programador: 'Programador', pcm: 'PCM/Eng', visualizador: 'Visualizador', camera: 'Assistente Câmeras', camera_sup: 'Supervisor Câmeras', tec_planos: 'Técnico de planos especiais' };
 
 // ---------- escala 8 horas (ciclo de 8 dias) ----------
 const CICLO = ['6', '6', '14', '14', '22', '22', 'R', 'F'];
@@ -975,7 +982,35 @@ async function carregarPendentes(forcar) {
     lsGravar('rzto_pend', { mapa, carga: PEND.carga, quando: PEND.quando });
   } catch {}
 }
-const planosPend = cod => PEND.mapa[cod] || [];
+// v2.63 (SQL 59): marcações dos técnicos de planos especiais. Chave vagão + plano (a planilha é apagada a cada envio);
+// a última marcação vale. "Realizado" tira o plano do aviso das equipes da revista (planosPend), "Não realizado" não.
+// No aparelho fica só uma cópia curta (7 dias, sem observação): o localStorage é o mesmo da fila de envio e não pode encher.
+// Primeira leitura: 90 dias; depois só as marcações novas (id maior), e a lista inteira de novo a cada 6 h.
+const PDED = { lista: lsLer('rzto_pded', {}).lista || [], em: 0, cheioEm: 0, maxId: 0, sql: true };
+const DED_DIAS = 90;
+const dedGuardar = () => { const d7 = new Date(Date.now() - 7 * 864e5).toISOString();
+  lsGravar('rzto_pded', { lista: PDED.lista.filter(r => String(r.quando) > d7).map(({ vagao, plano, realizado, quando, por }) => ({ vagao, plano, realizado, quando, por })) }); };
+async function carregarDedicados(forcar) {
+  if (DEMO || OFFLINE || ehCam() || (!forcar && Date.now() - PDED.em < 5 * 60e3)) return;
+  try {
+    const cheio = forcar || !PDED.maxId || Date.now() - PDED.cheioEm > 6 * 3600e3;
+    const desde = new Date(Date.now() - DED_DIAS * 864e5).toISOString();
+    const novos = await tudo(() => { const q = sb.from('planos_dedicados').select('id,vagao,plano,realizado,obs,trem_id,quando,por'); return (cheio ? q.gte('quando', desde) : q.gt('id', PDED.maxId)).order('id'); });
+    const base = cheio ? [] : PDED.lista.filter(r => typeof r.id === 'number'), rows = base.concat(novos);
+    // marcação ainda na fila do aparelho (sem sinal) continua valendo
+    FILA.filter(o => o.tabela === 'planos_dedicados' && o.acao === 'insert').forEach(o => rows.push({ ...o.dados, id: 'f' + o.quando }));
+    Object.assign(PDED, { lista: rows, em: Date.now(), sql: true, maxId: Math.max(PDED.maxId, ...novos.map(r => r.id)), ...(cheio ? { cheioEm: Date.now() } : {}) });
+    if (cheio || novos.length) dedGuardar();
+  } catch (e) { if (/relation|does not exist|schema cache|PGRST205/i.test(String(e?.message || '') + (e?.code || ''))) Object.assign(PDED, { lista: [], sql: false, em: Date.now() }); }
+}
+let PDEDM = { k: null, m: new Map() };
+const dedMapa = () => { const k = PDED.em + '|' + PDED.lista.length;
+  if (PDEDM.k !== k) { const m = new Map(); PDED.lista.slice().sort((a, b) => String(a.quando).localeCompare(String(b.quando))).forEach(r => m.set(r.vagao + '|' + r.plano, r)); PDEDM = { k, m }; }
+  return PDEDM.m; };
+const dedDe = (cod, plano) => dedMapa().get(cod + '|' + plano) || null;
+const ehPla = () => DB.me?.perfil === 'tec_planos';
+const planosPendTodos = cod => PEND.mapa[cod] || [];
+const planosPend = cod => planosPendTodos(cod).filter(x => !dedDe(cod, x.plano)?.realizado);
 const txtPlanos = l => l.map(x => x.plano).join(', ');
 
 // Notas abertas do SAP (planilha Z369) dos vagões dos trens em andamento, só dos componentes combinados com o PCM (v1.60).
@@ -1021,7 +1056,7 @@ function grupoNota(n) {
 }
 const NTEC = Object.assign({ mapa: {}, chave: 0, carga: null, em: 0, tent: 0 }, lsLer('rzto_notas_tec', {}), { em: 0, tent: 0 });
 async function carregarNotasTec() {
-  if (DEMO || OFFLINE) return;
+  if (DEMO || OFFLINE || ehPla()) return;
   const cods = [...new Set(atuais().flatMap(t => t.vagoes))].sort();
   if (!cods.length) { if (NTEC.chave) Object.assign(NTEC, { mapa: {}, chave: 0 }); return; }
   let ch = 0; const todos = cods.join(','); for (let i = 0; i < todos.length; i++) ch = (ch * 31 + todos.charCodeAt(i)) | 0;
@@ -1070,7 +1105,7 @@ const sistemaNota = g => (SIST_NOTA.find(([, r]) => r.test(semAcento(String(g ||
 const NBX = { porTrem: lsLer('rzto_nbx', {}), em: 0, sql: true };
 const nbxSalvar = () => lsGravar('rzto_nbx', NBX.porTrem);
 async function carregarNotasBaixa() {
-  if (DEMO || OFFLINE || ehCam() || ehVis() || !NBX.sql) return;
+  if (DEMO || OFFLINE || ehCam() || ehVis() || ehPla() || !NBX.sql) return;
   const ids = atuais().map(t => t.id).filter(id => !String(id).startsWith('demo-'));
   if (!ids.length) { NBX.porTrem = {}; nbxSalvar(); return; }
   try {
@@ -1393,6 +1428,7 @@ async function montarDados() {
   DB.equipesDia = RAW.eqd;
   if (prog) DB.planosTodos = planos.map(planoDe);
   await carregarPendentes();
+  await carregarDedicados();
   await carregarNotasTec();
   await carregarNotasBaixa();
   await carregarCamTec();
@@ -1496,7 +1532,7 @@ const S = {
   espFiltro: 'turno', valTrem: null, planoTurno: SERVICO.turno, gestDeslig: false, tecTrem: null, tecFiltro: 'faltam',
   novo: null, busca: '', relData: null, relPref: 'todos', relTurno: 'todos', supLanca: false, supData: null, supTrem: null, apDia: '', apTurno: '', apPref: '', apBusca: '', apTipo: '', tecPulados: lsLer('rzto_pulados', []), modal: null, eq: {}, eqSalvo: {}, eqSujo: {}, backup: lsLer('rzto_backup', '')
 };
-const PAPEL = { tecnico: 'tec', supervisor: 'sup', especializado: 'esp', programador: 'prog', pcm: 'pcm', visualizador: 'vis', camera: 'cam', camera_sup: 'camsup' };
+const PAPEL = { tecnico: 'tec', supervisor: 'sup', especializado: 'esp', programador: 'prog', pcm: 'pcm', visualizador: 'vis', camera: 'cam', camera_sup: 'camsup', tec_planos: 'pla' };
 const ehProg = () => DB.me?.perfil === 'programador';
 const ehGestao = () => ['programador', 'pcm'].includes(DB.me?.perfil);     // programador e PCM: indicadores de todos os turnos
 // visualizador (v1.62, SQL 20): só lê Painel geral e Aderência; carrega os dados como a gestão, sem nenhum envio
@@ -1803,27 +1839,28 @@ function entrarDemo() {
 $('logo').innerHTML = LOGO_RUMO; $('logo-login').innerHTML = LOGO_RUMO;
 const ABAS = {
   sup: [['turno', 'Turno'], ['novo', 'Novo trem'], ['equipes', 'Equipes'], ['tecvisao', 'Visão do técnico'], ['gestao', 'Gestão da equipe'], ['apont', 'Apontamentos'], ['histvg', 'Histórico do vagão'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
-  esp: [['validacao', 'Validação'], ['tecvisao', 'Visão do técnico'], ['planos', 'Planos especiais'], ['relplanos', 'Relatório de planos'], ['validados', 'Validados'], ['itens', 'Itens validados'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
+  esp: [['validacao', 'Validação'], ['tecvisao', 'Visão do técnico'], ['planos', 'Planos especiais'], ['planosded', 'Planos: técnicos dedicados'], ['relplanos', 'Relatório de planos'], ['validados', 'Validados'], ['itens', 'Itens validados'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   tec: [['meu', 'Meu turno'], ['apont', 'Apontamentos'], ['notas', 'Notas Abertas SAP']],
-  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
+  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['planosded', 'Planos especiais: técnicos dedicados'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
   pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção']],
   vis: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos']],
   cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
-  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']]
+  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']],
+  pla: [['planosded', 'Planos especiais'], ['histvg', 'Histórico do vagão']]
 };
 // apagar trem: programador, ou o líder (supervisor) nos trens do próprio turno
 const podeApagar = t => ehProg() || (DB.me?.perfil === 'supervisor' && t.turno === DB.me.turno);
 const minhaEqN = () => EQ(T()).find(e => e.membros.includes(uidTec()))?.n ?? null;
 function barraProg() {
   if (!ehProg()) return '';
-  const papeis = [['prog', 'Programador'], ['pcm', 'PCM/Eng'], ['sup', 'Supervisor'], ['esp', 'Especializado'], ['tec', 'Técnico'], ['vis', 'Visualizador'], ['cam', 'Assist. Câmeras'], ['camsup', 'Sup. Câmeras']];
+  const papeis = [['prog', 'Programador'], ['pcm', 'PCM/Eng'], ['sup', 'Supervisor'], ['esp', 'Especializado'], ['tec', 'Técnico'], ['pla', 'Téc. de planos'], ['vis', 'Visualizador'], ['cam', 'Assist. Câmeras'], ['camsup', 'Sup. Câmeras']];
   const tecs = ativos(S.turnoVer);
   if (S.papel === 'tec' && !tecs.includes(S.verTec)) S.verTec = tecs[0] || null;
   const demo = DEMO ? '<span class="demo-tag">🎬 DEMONSTRAÇÃO · dados fictícios, nada é gravado</span><button class="btn sm" data-act="demo-sair">Sair da demonstração</button>'
     : podeDemo() ? '<button class="btn sm" data-act="demo-entrar" title="Dados fictícios; nada é gravado">🎬 Modo demonstração</button>' : '';
   // v2.01: "ver como" virou lista suspensa (no celular os 8 botões quebravam em várias linhas)
   return `<b class="bp-tit">Acesso total</b>${demo}<label class="bp-campo bp-papel"><span>Ver como</span><select data-act="papel-sel" aria-label="Ver o app como">${papeis.map(([k, l]) => `<option value="${k}" ${S.papel === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    ${!['prog', 'pcm', 'vis', 'cam', 'camsup'].includes(S.papel) ? `<label class="bp-campo"><span>Turno</span><select data-act="turno-ver">${'ABCD'.split('').map(t => `<option ${t === S.turnoVer ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+    ${!['prog', 'pcm', 'vis', 'cam', 'camsup', 'pla'].includes(S.papel) ? `<label class="bp-campo"><span>Turno</span><select data-act="turno-ver">${'ABCD'.split('').map(t => `<option ${t === S.turnoVer ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
     ${S.papel === 'tec' ? `<label class="bp-campo bp-tec"><span>Mecânico</span><select data-act="ver-tec">${tecs.map(id => `<option value="${id}" ${id === S.verTec ? 'selected' : ''}>${esc(nomeTec(id))}</option>`).join('')}</select></label>` : ''}`;
 }
 // v2.36: tela inicial depois do login: um cartão por módulo do perfil (o técnico não passa por aqui)
@@ -1838,7 +1875,7 @@ const MOD_INFO = {
   aderencia: ['🎯', 'Aderência à revista'], tabela: ['🗒', 'Tabela operacional completa'], naorev: ['🚫', 'Vagões que não foram revisados'],
   materiais: ['🔩', 'Materiais consumidos e vagões'], sugestoes: ['💡', 'Sugestões enviadas pelo time'], cadastros: ['⚙️', 'Cadastros e configurações'],
   camnovo: ['📷', 'Registrar apontamento do Portal de Câmeras'], cammeus: ['🗃', 'Ocorrências lançadas por você'], camhist: ['🎞', 'Histórico de ocorrências das câmeras'],
-  camdash: ['📺', 'Dashboard do Portal de Câmeras'], camescala: ['🗓', 'Escala e turmas das câmeras'], camtrem: ['🚫', 'Trens que o Portal de Câmeras não inspecionou, com alerta ao líder']
+  planosded: ['📋', 'Vagões com plano especial no pátio e chegando: marcar Realizado'], camdash: ['📺', 'Dashboard do Portal de Câmeras'], camescala: ['🗓', 'Escala e turmas das câmeras'], camtrem: ['🚫', 'Trens que o Portal de Câmeras não inspecionou, com alerta ao líder']
 };
 function telaInicio() {
   const nome = DB.me.nome.split(' ')[0], mods = ABAS[S.papel];
@@ -1858,9 +1895,10 @@ function render() {
     pcm: ['PCM/Eng · ' + DB.me.nome.split(' ')[0], 'Indicadores e planilhas'],
     vis: ['Visualizador' + (ehVis() ? ' · ' + DB.me.nome.split(' ')[0] : ''), 'Somente leitura'],
     cam: ['Portal de Câmeras' + (ehCam() ? ' · ' + DB.me.nome.split(' ')[0] : ''), 'Assistente de monitoramento'],
-    camsup: ['Portal de Câmeras' + (ehCam() ? ' · ' + DB.me.nome.split(' ')[0] : ''), 'Supervisor de monitoramento'] }[S.papel];
+    camsup: ['Portal de Câmeras' + (ehCam() ? ' · ' + DB.me.nome.split(' ')[0] : ''), 'Supervisor de monitoramento'],
+    pla: ['Planos especiais' + (ehPla() ? ' · ' + DB.me.nome.split(' ')[0] : ''), 'Técnico de planos especiais'] }[S.papel];
   $('quem').innerHTML = `<b>${esc(quem[0])}</b>${esc(quem[1])}`;
-  $('sub').textContent = { sup: 'Liderança do turno', tec: 'Revista de vagões', esp: 'Validação técnica', prog: 'Análise de dados', pcm: 'PCM/Eng · indicadores', vis: 'Indicadores · somente leitura', cam: 'Portal de Câmeras', camsup: 'Portal de Câmeras' }[S.papel];
+  $('sub').textContent = { sup: 'Liderança do turno', tec: 'Revista de vagões', esp: 'Validação técnica', prog: 'Análise de dados', pcm: 'PCM/Eng · indicadores', vis: 'Indicadores · somente leitura', cam: 'Portal de Câmeras', camsup: 'Portal de Câmeras', pla: 'Planos especiais' }[S.papel];
   if (!VIEWS[S.papel][S.aba[S.papel]]) S.aba[S.papel] = ABAS[S.papel][0][0];
   const aba = S.aba[S.papel];
   const pendTec = S.papel === 'tec' ? DB.planos.filter(p => p.turno === t && (n == null || p.eq === n) && ['aberta', 'reaberta'].includes(p.status)).length : 0;
@@ -2545,8 +2583,9 @@ function linhasRelPlanos() {
   const prefs = [...new Set(doDia.map(t => t.prefixo))].sort(); if (S.relPref !== 'todos' && !prefs.includes(S.relPref)) S.relPref = 'todos';
   const linhas = [];
   doDia.filter(t => S.relPref === 'todos' || t.prefixo === S.relPref).forEach(t => t.vagoes.forEach((c, i) => {
-    const p = i + 1, ex = (t.pexec || {})[p] || {}, nomes = new Set([...planosPend(c).map(x => x.plano), ...Object.keys(ex)]);
-    nomes.forEach(n => linhas.push({ t, p, c, plano: n, e: ex[n] }));
+    const p = i + 1, ex = (t.pexec || {})[p] || {}, nomes = new Set([...planosPendTodos(c).map(x => x.plano), ...Object.keys(ex)]);
+    // v2.63: sem resposta da equipe, vale a marcação do técnico de planos
+    nomes.forEach(n => { const d = !ex[n] && dedDe(c, n); linhas.push({ t, p, c, plano: n, e: ex[n] || (d ? { ok: d.realizado, quando: d.quando, por: C(d.por).nome, ded: true } : undefined) }); });
   }));
   return { linhas, prefs, mt };
 }
@@ -2565,9 +2604,75 @@ function espRelPlanos() {
     ${linhas.length ? `<p class="small" style="margin:0 0 10px"><b>${linhas.length}</b> vagão(ões) com plano · <span style="color:var(--ok);font-weight:700">${tot.sim} realizado(s)</span> · <span style="color:var(--bad);font-weight:700">${tot.nao} não realizado(s)</span> · <span class="muted">${tot.sem} sem resposta</span></p>
     ${grupos.map(([n, l]) => { const c = cont(l); return `<div class="secao">📋 ${esc(n)} <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:600">${l.length} vagão(ões) · ${c.sim} realizado · ${c.nao} não · ${c.sem} sem resposta</span></div>
       <table class="tabela compacta rel"><thead><tr><th>Vagão</th><th>Trem</th><th class="num">Pos.</th><th>Resultado</th></tr></thead><tbody>
-      ${l.sort((a, b) => a.t.prefixo.localeCompare(b.t.prefixo) || a.p - b.p).map(x => `<tr><td><b>${esc(x.c)}</b></td><td>${esc(x.t.prefixo)}</td><td class="num">${posF(x.t, x.p)}</td><td>${resultado(x.e)}${x.e ? `<br><span class="small muted">${esc((x.e.por || '').split(' ').slice(0, 2).join(' '))} · ${horaDe(x.e.quando)}</span>` : ''}${(r => r && (r.obs || r.st !== 'ok') ? `<div class="obs-tec">💬 ${esc(r.obs || txtReg(r))}</div>` : '')(x.t.reg[x.p])}</td></tr>`).join('')}
+      ${l.sort((a, b) => a.t.prefixo.localeCompare(b.t.prefixo) || a.p - b.p).map(x => `<tr><td><b>${esc(x.c)}</b></td><td>${esc(x.t.prefixo)}</td><td class="num">${posF(x.t, x.p)}</td><td>${resultado(x.e)}${x.e ? `<br><span class="small muted">${esc((x.e.por || '').split(' ').slice(0, 2).join(' '))}${x.e.ded ? ' (técnico de planos)' : ''} · ${horaDe(x.e.quando)}</span>` : ''}${(r => r && (r.obs || r.st !== 'ok') ? `<div class="obs-tec">💬 ${esc(r.obs || txtReg(r))}</div>` : '')(x.t.reg[x.p])}</td></tr>`).join('')}
       </tbody></table>`; }).join('')}` : '<p class="muted small" style="margin:0">Nenhum vagão com plano especial nos trens deste filtro.</p>'}
     <p class="small muted" style="margin:10px 0 0">Revistamento ZTO · gerado em ${dataBR(new Date())} ${agora()} por ${esc(DB.me.nome)}</p></div>`;
+}
+// ---------- v2.63 (SQL 59): Planos especiais dos técnicos dedicados ----------
+// Demanda: vagões com plano pendente (planilha do dia) nos trens do pátio (em revista, aguardando validação ou chegados
+// hoje/ontem) e os que a planilha mostra chegando a ZTO (com previsão). O técnico de planos marca Realizado / Não realizado.
+const PDV = { carga: null, rows: [], carregando: false, erro: '' };
+async function carregarChegando() {
+  if (DEMO || OFFLINE || PDV.carregando || !PEND.carga || PDV.carga === PEND.carga) return;
+  PDV.carregando = true;
+  try {
+    const rows = await tudo(() => sb.from('planos_vagoes').select('id,vagao,plano,prioridade,trem,os,posicao,local,previsao').eq('carga_id', PEND.carga).is('data_inspecao', null).not('previsao', 'is', null).order('id'));
+    Object.assign(PDV, { carga: PEND.carga, rows, erro: '' });
+  } catch (e) { Object.assign(PDV, { carga: PEND.carga, rows: [], erro: String(e?.message || e) }); }   // não fica tentando em laço: volta a tentar na próxima planilha
+  PDV.carregando = false; render();
+}
+const podeDed = () => ehPla() || ehProg();
+const priOrd = p => /alt|urg|1/i.test(p || '') ? 0 : /m[eé]d|2/i.test(p || '') ? 1 : p ? 2 : 3;
+const tagPri = p => p ? `<span class="tag ${priOrd(p) === 0 ? 'bad' : 'neu'}">prioridade ${esc(p)}</span>` : '';
+const quandoCurto = q => q ? dataBR(new Date(q)) + ' ' + horaDe(q) : '';
+function linhaDed(it, k) {
+  const d = dedDe(it.vag, it.plano), eq = it.ex, edit = S.dedEdit === k, pode = podeDed() && S.papel !== 'esp';
+  const st = d ? `<span class="tag ${d.realizado ? 'ok' : 'bad'}">${d.realizado ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc(C(d.por).nome.split(' ').slice(0, 2).join(' '))} · ${quandoCurto(d.quando)}</span>${d.obs ? `<br><span class="small">💬 ${esc(d.obs)}</span>` : ''}`
+    : eq ? `<span class="tag ${eq.ok ? 'ok' : 'bad'}">Equipe da revista: ${eq.ok ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc((eq.por || '').split(' ').slice(0, 2).join(' '))}</span>`
+    : '<span class="tag warn">Pendente</span>';
+  const bts = pode && (!d || edit) ? `<div class="ded-acoes"><input class="inp" id="ded-obs-${k}" placeholder="Observação / motivo do Não realizado">
+      <button class="btn sm ok" data-act="ded-marcar" data-ok="1" data-k="${k}" data-vag="${esc(it.vag)}" data-pl="${esc(it.plano)}" data-trem="${esc(it.tremId || '')}">✓ Realizado</button>
+      <button class="btn sm" data-act="ded-marcar" data-ok="0" data-k="${k}" data-vag="${esc(it.vag)}" data-pl="${esc(it.plano)}" data-trem="${esc(it.tremId || '')}">✗ Não realizado</button>${edit ? '<button class="btn sm" data-act="ded-mudar" data-v="">Cancelar</button>' : ''}</div>`
+    : pode ? `<button class="btn sm" data-act="ded-mudar" data-v="${k}">Mudar</button>` : '';
+  return `<div class="ded-linha"><div><b>📋 ${esc(it.plano)}</b> ${tagPri(it.pri)}<br>${st}</div>${bts}</div>`;
+}
+function vistaPlanosDed() {
+  if (!PDED.sql) return '<div class="card"><p class="nota" style="margin:0">Para usar esta tela, rode o <b>59-tecnico-planos.sql</b> no Supabase.</p></div>';
+  carregarChegando();
+  const ontem = isoData(new Date(Date.now() - 864e5)), feitoPend = S.dedSit !== 'todos';
+  const filtra = (vag, plano) => (S.dedPlano === 'todos' || !S.dedPlano || plano === S.dedPlano) && (!feitoPend || !dedDe(vag, plano)?.realizado);
+  // 1. no pátio: um vagão aparece uma vez, no trem mais recente
+  const patio = DB.trens.filter(t => t.status === 'andamento' || t.validacao?.status === 'pendente' || (t.dataISO >= ontem && t.status !== 'nao_revistado'))
+    .sort((a, b) => b.dataISO.localeCompare(a.dataISO) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
+  const vistos = new Set(), grupos = [], todosPlanos = new Set();
+  patio.forEach(t => { const its = [];
+    t.vagoes.forEach((c, i) => { if (vistos.has(c)) return; const p = i + 1, ex = (t.pexec || {})[p] || {};
+      const nomes = new Set([...planosPendTodos(c).map(x => x.plano), ...Object.keys(ex).filter(n => dedDe(c, n))]); if (!nomes.size) return;
+      vistos.add(c);
+      nomes.forEach(n => { todosPlanos.add(n); if (filtra(c, n)) its.push({ vag: c, plano: n, pri: planosPendTodos(c).find(x => x.plano === n)?.prioridade || '', p, tremId: String(t.id).startsWith('demo-') ? '' : t.id, ex: ex[n] }); }); });
+    if (its.length) grupos.push({ t, its: its.sort((a, b) => a.p - b.p || priOrd(a.pri) - priOrd(b.pri)) }); });
+  // 2. chegando a ZTO (planilha com previsão), sem os que já estão no pátio
+  const cheg = PDV.rows.filter(r => !vistos.has(r.vagao)); cheg.forEach(r => todosPlanos.add(r.plano));
+  const chegF = cheg.filter(r => filtra(r.vagao, r.plano)).map(r => ({ vag: r.vagao, plano: r.plano, pri: r.prioridade || '', r }));
+  const gCheg = Object.values(porChave(chegF, x => (x.r.trem || '–') + '|' + (x.r.previsao || ''))).sort((a, b) => String(a[0].r.previsao).localeCompare(String(b[0].r.previsao)));
+  // 3. indicadores do dia
+  const hoje = hojeISO(), deHoje = PDED.lista.filter(r => isoData(new Date(r.quando)) === hoje);
+  const nPatio = grupos.reduce((a, g) => a + g.its.filter(x => !dedDe(x.vag, x.plano)?.realizado).length, 0);
+  let k = 0; const linhas = l => l.map(it => linhaDed(it, 'k' + (k++))).join('');
+  const vagBloco = (its, cab) => Object.values(porChave(its, x => x.vag)).map(l => `<div class="ded-vag"><div class="ded-cab"><a href="#" data-act="ver-vagao" data-v="${esc(l[0].vag)}"><b>${esc(l[0].vag)}</b></a> <span class="small muted">${cab(l[0])}</span></div>${linhas(l)}</div>`).join('');
+  const recentes = PDED.lista.slice().sort((a, b) => String(b.quando).localeCompare(String(a.quando))).slice(0, 25);
+  return `<p class="nota">Vagões com <b>plano especial pendente</b> na planilha do dia (${PEND.quando ? 'enviada ' + quandoCurto(PEND.quando) : 'ainda não enviada'}): primeiro os que estão <b>no pátio</b>, depois os que estão <b>chegando a ZTO</b>. Marque <b>Realizado</b> quando fizer a inspeção: o aviso sai do vagão para as equipes da revista. <b>Não realizado</b> pede o motivo e mantém o aviso.</p>
+  <div class="kpis">${kpi('Pendentes no pátio', fmt(nPatio), grupos.length + ' trem(ns)')}${kpi('Chegando', fmt(chegF.filter(x => !dedDe(x.vag, x.plano)?.realizado).length), gCheg.length + ' trem(ns) com previsão')}${kpi('Realizados hoje', fmt(deHoje.filter(r => r.realizado).length), 'pelos técnicos de planos')}${kpi('Não realizados hoje', fmt(deHoje.filter(r => !r.realizado).length), 'com motivo')}</div>
+  <div class="card" data-sem-print><div class="linha-campos"><label class="campo">Plano<select data-act="ded-plano"><option value="todos">Todos</option>${[...todosPlanos].sort().map(n => `<option ${n === S.dedPlano ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
+    <div class="chips"><button class="chip ${feitoPend ? 'on' : ''}" data-act="ded-sit" data-v="pend">Falta fazer</button><button class="chip ${feitoPend ? '' : 'on'}" data-act="ded-sit" data-v="todos">Todos, com os realizados</button></div></div>
+  <div class="card"><h2>🚆 No pátio <span class="dir">${grupos.length} trem(ns)</span></h2>
+    ${grupos.length ? grupos.map(g => `<div class="secao">Trem ${esc(g.t.prefixo)} <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:600">${diaRot(g.t.dataISO)} · turno ${g.t.turno} · ${esc(g.t.linha)} · ${g.t.status === 'andamento' ? 'em revista' : 'revistado'} · ${new Set(g.its.map(x => x.vag)).size} vagão(ões)</span></div>
+      ${vagBloco(g.its, x => 'posição ' + posF(g.t, x.p))}`).join('') : `<p class="muted small" style="margin:0">${PEND.carga ? 'Nenhum vagão com plano ' + (feitoPend ? 'pendente ' : '') + 'nos trens do pátio.' : 'A planilha de planos especiais ainda não foi enviada.'}</p>`}</div>
+  <div class="card"><h2>🛤 Chegando a ZTO <span class="dir">${PDV.carregando ? 'carregando…' : gCheg.length + ' trem(ns)'}</span></h2>
+    ${PDV.erro ? `<p class="small" style="color:var(--bad);margin:0 0 8px">Não foi possível ler a planilha: ${esc(PDV.erro)}</p>` : ''}
+    ${gCheg.length ? gCheg.map(l => `<div class="secao">Trem ${esc(l[0].r.trem || '–')} <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:600">${l[0].r.previsao ? 'previsão ' + quandoCurto(l[0].r.previsao) : ''}${l[0].r.os ? ' · OS ' + esc(l[0].r.os) : ''} · ${new Set(l.map(x => x.vag)).size} vagão(ões)</span></div>
+      ${vagBloco(l.sort((a, b) => (a.r.posicao || 0) - (b.r.posicao || 0)), x => [x.r.posicao != null ? 'posição ' + x.r.posicao : '', x.r.local || ''].filter(Boolean).join(' · '))}`).join('') : `<p class="muted small" style="margin:0">${PDV.carregando ? 'Carregando a planilha…' : 'Nenhum vagão com plano pendente chegando, pela planilha.'}</p>`}</div>
+  <div class="card"><h2>Últimas marcações <span class="dir">técnicos de planos</span></h2>${recentes.length ? `<ul class="feed">${recentes.map(r => `<li><span class="h">${quandoCurto(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.plano)} <span class="tag ${r.realizado ? 'ok' : 'bad'}">${r.realizado ? '✓ Realizado' : '✗ Não realizado'}</span><br><span class="small muted">${esc(C(r.por).nome)}</span>${r.obs ? ` <span class="small">💬 ${esc(r.obs)}</span>` : ''}</span></li>`).join('')}</ul>` : '<span class="muted small">Nenhuma marcação ainda.</span>'}</div>`;
 }
 // todos os vagões já validados ou corrigidos pelo validador, com o que foi apontado
 function espItens() {
@@ -4117,7 +4222,7 @@ function planosAderencia() {
   if (ext?.length) {
     const [ini, fim] = periodoDe(F.per);
     return Object.entries(porChave(ext, r => r.plano)).map(([t, rs]) => ({ titulo: t, realizados: rs.filter(r => r.data_inspecao).length, faltam: rs.filter(r => !r.data_inspecao).length,
-      noPeriodo: rs.filter(r => r.data_inspecao && r.data_inspecao >= ini && r.data_inspecao <= fim).length, chegando: rs.filter(r => !r.data_inspecao && r.previsao).length, ritmo: ritmoPlano(rs) }))
+      noPeriodo: rs.filter(r => r.data_inspecao && r.data_inspecao >= ini && r.data_inspecao <= fim).length, semBaixa: rs.filter(r => !r.data_inspecao && dedDe(r.vagao, r.plano)?.realizado).length, chegando: rs.filter(r => !r.data_inspecao && r.previsao).length, ritmo: ritmoPlano(rs) }))
       .sort((a, b) => b.faltam + b.realizados - a.faltam - a.realizados);
   }
   return Object.entries(porChave((DB.planosTodos || DB.planos).filter(p => F.turno === 'todos' || p.turno === F.turno), p => p.titulo.trim()))
@@ -4127,14 +4232,14 @@ function planosAderencia() {
 function tabelaPlanos(planos) {
   const ext = HIST.planos?.rows;
   if (!ext?.length) return '';
-  const tot = planos.reduce((a, p) => ({ r: a.r + p.realizados, f: a.f + p.faltam, m: a.m + p.noPeriodo, c: a.c + p.chegando }), { r: 0, f: 0, m: 0, c: 0 });
+  const tot = planos.reduce((a, p) => ({ r: a.r + p.realizados, f: a.f + p.faltam, m: a.m + p.noPeriodo, c: a.c + p.chegando, s: a.s + (p.semBaixa || 0) }), { r: 0, f: 0, m: 0, c: 0, s: 0 });
   const chegando = ext.filter(r => !r.data_inspecao && r.previsao).sort((a, b) => (a.previsao || '9').localeCompare(b.previsao || '9') || (a.posicao || 0) - (b.posicao || 0));
   const linha = (p, b) => `<tr${b ? ' class="tot"' : ''}><td>${b ? '<b>Total</b>' : esc(p.titulo)}</td><td class="num">${fmt(p.realizados)}</td><td class="num">${fmt(p.faltam)}</td>
     <td style="min-width:140px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1">${barra(p.realizados / Math.max(1, p.realizados + p.faltam) * 100)}</div><span class="small" style="font-weight:700;min-width:40px;text-align:right">${pct1(p.realizados, p.realizados + p.faltam)}%</span></div></td>
     <td class="num">${p.ritmo?.previsto != null ? fmt(p.ritmo.previsto) : b ? fmt(planos.reduce((a, x) => a + (x.ritmo?.previsto ?? x.realizados), 0)) : '–'}</td><td>${p.ritmo ? `<span class="tag ${p.ritmo.st === 'ok' ? 'ok' : 'bad'}" data-tip="${esc(p.ritmo.txt)}">${p.ritmo.st !== 'ok' ? '⚠ Atrasado' : p.faltam ? '✓ Em dia' : '✓ Concluído'}</span>` : ''}</td>
-    <td class="num">${fmt(p.noPeriodo)}</td><td class="num">${p.chegando ? `<b style="color:var(--warn)">${fmt(p.chegando)}</b>` : '–'}</td></tr>`;
-  return `<div class="card c14"><h2>Planos especiais <span class="dir">planilha de ${dataBR(new Date(HIST.planos.carga.quando))}</span></h2><div class="rolagem"><table class="tabela"><thead><tr><th>Plano</th><th class="num">Realizados</th><th class="num">Faltam</th><th>Concluído</th><th class="num">Previsto até hoje</th><th>Situação</th><th class="num">Realizados no período</th><th class="num">Pendentes chegando</th></tr></thead><tbody>
-    ${planos.map(p => linha(p)).join('')}${linha({ realizados: tot.r, faltam: tot.f, noPeriodo: tot.m, chegando: tot.c }, true)}</tbody></table></div></div>
+    <td class="num">${fmt(p.noPeriodo)}</td><td class="num">${p.semBaixa ? `<b style="color:var(--info)">${fmt(p.semBaixa)}</b>` : '–'}</td><td class="num">${p.chegando ? `<b style="color:var(--warn)">${fmt(p.chegando)}</b>` : '–'}</td></tr>`;
+  return `<div class="card c14"><h2>Planos especiais <span class="dir">planilha de ${dataBR(new Date(HIST.planos.carga.quando))}</span></h2><div class="rolagem"><table class="tabela"><thead><tr><th>Plano</th><th class="num">Realizados</th><th class="num">Faltam</th><th>Concluído</th><th class="num">Previsto até hoje</th><th>Situação</th><th class="num">Realizados no período</th><th class="num" data-tip="Marcados como realizados pelos técnicos de planos especiais no app, ainda pendentes na planilha (sem data de inspeção)">Feitos no app, sem baixa</th><th class="num">Pendentes chegando</th></tr></thead><tbody>
+    ${planos.map(p => linha(p)).join('')}${linha({ realizados: tot.r, faltam: tot.f, noPeriodo: tot.m, chegando: tot.c, semBaixa: tot.s }, true)}</tbody></table></div></div>
   <div class="card c14"><h2>Vagões com plano pendente chegando a ZTO <span class="dir">${fmt(chegando.length)}</span></h2>${chegando.length ? `<div class="rolagem alto"><table class="tabela compacta"><thead><tr><th>Previsão</th><th>Trem</th><th class="num">Posição</th><th>Vagão</th><th>Plano</th><th>Prioridade</th><th>Local</th></tr></thead><tbody>
     ${chegando.map(r => `<tr><td>${r.previsao ? dataBR(new Date(r.previsao)) + ' ' + horaDe(r.previsao) : '–'}</td><td><b>${esc(r.trem)}</b>${r.os ? `<br><span class="small muted">OS ${esc(r.os)}</span>` : ''}</td><td class="num">${r.posicao ?? '–'}</td><td><b>${esc(r.vagao)}</b></td><td>${esc(r.plano)}</td><td>${esc(r.prioridade || '')}</td><td>${esc(r.local || '')}</td></tr>`).join('')}
   </tbody></table></div>` : '<span class="muted small">Nenhum vagão com plano pendente em trem para ZTO.</span>'}</div>`;
@@ -5155,16 +5260,19 @@ function hvgItens() {
   if (cod) trens.forEach(t => t.vagoes.forEach((c, i) => { if (c !== cod) return; Object.entries((t.pexec || {})[i + 1] || {}).forEach(([nm, e]) => (exec[nm] ||= []).push({ t, e })); }));
   Object.values(exec).forEach(l => l.sort((a, b) => b.t.dataISO.localeCompare(a.t.dataISO) || String(b.e.quando).localeCompare(String(a.e.quando))));
   const histEx = nm => (exec[nm] || []).map(({ t, e }) => `${tagExec(e)} <span class="small">${tremTxt(t)}${e.por ? ' · ' + esc(e.por) : ''}</span>`).join('<br>');
-  const nomes = new Set([...HVG.pv.map(p => p.plano), ...Object.keys(exec)]);
+  const nomes = new Set([...HVG.pv.map(p => p.plano), ...Object.keys(exec), ...(cod ? PDED.lista.filter(r => r.vagao === cod).map(r => r.plano) : [])]);
   nomes.forEach(nm => {
-    const b = HVG.pv.find(p => p.plano === nm), ult = (exec[nm] || [])[0];
+    const b = HVG.pv.find(p => p.plano === nm), ult = (exec[nm] || [])[0], ded = cod ? dedDe(cod, nm) : null;
+    const dedTxt = ded ? `${ded.realizado ? '✓ Realizado' : '✗ Não realizado'} pelo técnico de planos ${esc(C(ded.por).nome)} em ${quandoCurto(ded.quando)}${ded.obs ? ' · ' + esc(ded.obs) : ''}` : '';
     let st, sit;
     if (b?.data_inspecao) { st = 'fech'; sit = `Inspeção registrada no SAP em ${fmtDiaISO(b.data_inspecao)}`; }
+    else if (ded?.realizado && !(ult && ult.e.quando > ded.quando)) { st = 'real'; sit = dedTxt + (b ? ' · ainda pendente na base de planos' : ''); }
     else if (ult?.e.ok) { st = 'real'; sit = b ? 'Realizado na revista · ainda pendente na base de planos' : 'Realizado na revista'; }
     else if (b) { st = 'pend'; sit = ult ? 'Não realizado na última passagem' : 'Na base de planos, ainda sem resposta da revista'; }
     else if (HVG.pvCarga) { st = 'fech'; sit = 'Não consta mais na base de planos atual'; }
     else { st = 'pend'; sit = 'Não realizado na última passagem'; }
-    it.plano.push({ st, iso: ult?.t.dataISO || '', html: `<div class="nsap"><div class="topo">${hvgTag(st)}<b>${esc(nm)}</b>${b?.prioridade ? `<span class="tag neu">prioridade ${esc(b.prioridade)}</span>` : ''}</div>
+    if (ded && !sit.startsWith(dedTxt)) sit += ' · ' + dedTxt;
+    it.plano.push({ st, iso: ult?.t.dataISO || (ded ? isoData(new Date(ded.quando)) : ''), html: `<div class="nsap"><div class="topo">${hvgTag(st)}<b>${esc(nm)}</b>${b?.prioridade ? `<span class="tag neu">prioridade ${esc(b.prioridade)}</span>` : ''}</div>
       <div class="det">${sit}${b && (b.trem || b.local) ? ' · ' + esc([b.trem && 'trem ' + b.trem, b.local].filter(Boolean).join(' · ')) : ''}</div>${exec[nm] ? `<div class="det" style="margin-top:4px">${histEx(nm)}</div>` : ''}</div>` });
   });
   // 4. Portal de Câmeras
@@ -5783,7 +5891,7 @@ document.addEventListener('drop', e => { if (!camNoForm() || !e.target.closest?.
 // ---------- técnico revisor: apontamentos das câmeras ligados aos trens em revista / em validação ----------
 const CAMT = { porTrem: {}, em: 0, falhou: 0 };
 async function carregarCamTec() {
-  if (DEMO || OFFLINE || ehCam() || ehVis() || Date.now() - CAMT.falhou < 10 * 60e3) return;
+  if (DEMO || OFFLINE || ehCam() || ehVis() || ehPla() || Date.now() - CAMT.falhou < 10 * 60e3) return;
   const ids = DB.trens.filter(t => t.status === 'andamento' || t.validacao?.status === 'pendente').map(t => t.id).filter(id => !String(id).startsWith('demo-'));
   if (!ids.length) { CAMT.porTrem = {}; return; }
   try {
@@ -5817,12 +5925,13 @@ function camRetorno(a, comObs = true) {   // v2.50: o campo de observação apar
 const VIEWS = {
   sup: { histvg: vistaHistVagao, turno: supTurno, novo: supNovo, equipes: supEquipes, tecvisao: supVisaoTec, gestao: supGestao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
   tec: { meu: tecMeu, apont: vistaApont, notas: vistaNotas },
-  esp: { histvg: vistaHistVagao, validacao: espValidacao, tecvisao: supVisaoTec, planos: espPlanos, relplanos: espRelPlanos, validados: espValidados, itens: espItens, vagao: progVagao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
-  prog: { histvg: vistaHistVagao, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
+  esp: { histvg: vistaHistVagao, planosded: vistaPlanosDed, validacao: espValidacao, tecvisao: supVisaoTec, planos: espPlanos, relplanos: espRelPlanos, validados: espValidados, itens: espItens, vagao: progVagao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
+  prog: { histvg: vistaHistVagao, planosded: vistaPlanosDed, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
   pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camtrem: camTrem },
   vis: { geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, freio: vistaFreio, retidos: vistaRetidos },
   cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem },
-  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camescala: camEscala, camtrem: camTrem }
+  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camescala: camEscala, camtrem: camTrem },
+  pla: { planosded: vistaPlanosDed, histvg: vistaHistVagao }
 };
 
 // ---------- login, troca de senha, entrada ----------
@@ -5898,7 +6007,7 @@ async function entrar() {
   if (me.status !== 'ativo') return telaAviso('Acesso suspenso', me.status === 'afastado' ? 'Você está afastado no momento. Quando voltar, o líder reativa seu acesso.' : 'Seu acesso foi encerrado.');
   DB.me = me; lsGravar('rzto_me', me);
   if (me.trocar_senha && !offline) return telaTrocarSenha();
-  S.papel = PAPEL[me.perfil]; S.home = S.papel !== 'tec';   // v2.36: tela inicial de módulos (o técnico vai direto)
+  S.papel = PAPEL[me.perfil]; S.home = !['tec', 'pla'].includes(S.papel);   // v2.36: tela inicial de módulos (o técnico vai direto)
   if (!['programador', 'pcm', 'visualizador', 'camera', 'camera_sup'].includes(me.perfil)) S.turnoVer = me.turno;
   S.planoTurno = me.turno || SERVICO.turno;
   mostrarTela('tela-app');
@@ -6477,6 +6586,17 @@ document.addEventListener('click', async e => {
       Object.assign(p, { status: 'reaberta', coment: c }); enviar({ tabela: 'planos', acao: 'update', dados: { status: 'reaberta', comentario: c }, filtro: [['id', 'eq', p.id]], desc: 'Plano especial' }); toast('Plano reaberto para a equipe'); break;
     }
     case 'esp-filtro': S.espFiltro = v; break;
+    case 'ded-sit': S.dedSit = v; S.dedEdit = null; break;
+    case 'ded-mudar': S.dedEdit = v || null; break;
+    case 'ded-marcar': {
+      if (!podeDed()) return;
+      const { k, vag, pl, trem } = el.dataset, ok = el.dataset.ok === '1', obs = ($('ded-obs-' + k)?.value || '').trim();
+      if (!ok && !obs) { toast('Escreva o motivo do Não realizado'); $('ded-obs-' + k)?.focus(); return; }
+      const dados = { vagao: vag, plano: pl, realizado: ok, obs: obs || null, trem_id: trem || null, quando: new Date().toISOString(), por: DB.me.id };
+      PDED.lista.push({ ...dados, id: 'l' + Date.now() }); PDED.em++; dedGuardar();
+      enviar({ tabela: 'planos_dedicados', acao: 'insert', dados, desc: 'Plano especial (técnico de planos)' });
+      S.dedEdit = null; toast(ok ? '✓ ' + pl + ' realizado no ' + vag : 'Não realizado registrado: ' + pl + ' no ' + vag); break;
+    }
     case 'ap-tipo': S.apTipo = v; break;
     case 'validar-trem': S.valTrem = el.dataset.id; break;
     case 'fora-gab': {
@@ -6626,6 +6746,7 @@ document.addEventListener('change', async e => {
   else if (a === 'fech-hora') { lerCampos(); M[el.dataset.k] = el.value; renderModal(); }
   else if (a === 'rel-data') { S.relData = el.value || isoData(new Date()); render(); }
   else if (a === 'papel-sel') { const v = el.value; S.papel = v; S.home = v !== 'tec'; S.modal = null; S.valTrem = null; if (v === 'sup') S.novo = novoVazio(); render(); window.scrollTo(0, 0); }
+  else if (a === 'ded-plano') { S.dedPlano = el.value; S.dedEdit = null; render(); }
   else if (a === 'aba-sel') { const v = el.value; if (v !== 'tecvisao') S.supLanca = false; S.home = false; S.aba[S.papel] = v; if (v === 'novo' && (!S.novo || !S.novo.lidos)) S.novo = novoVazio(); render(); window.scrollTo(0, 0); }
   else if (a === 'rel-turno') { S.relTurno = el.value; S.relPref = 'todos'; render(); }
   else if (a === 'rel-pref') { S.relPref = el.value; render(); }
