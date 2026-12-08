@@ -725,7 +725,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.65';
+const VERSAO = '2.66';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2347,19 +2347,37 @@ function tagStatus(x) {
   if (x.status === 'afastado') return `<span class="tag warn">Afastado</span><br><span class="small muted">${esc(x.afast_motivo || '')}${x.afast_retorno ? ' · volta ' + brISO(x.afast_retorno) : ''}</span>`;
   return `<span class="tag neu">Desligado</span><br><span class="small muted">${x.deslig_data ? 'em ' + brISO(x.deslig_data) : ''}</span>`;
 }
-function tabelaColab(turnos) {
+// v2.66: busca (nome, login, função, código) e filtro por perfil na tabela de colaboradores. A busca troca só o corpo da tabela, sem perder o foco.
+function colabLista(turnos) {
   const prog = ehProg() && S.papel === 'prog';
-  const lista = DB.colab.filter(x => (prog || (x.perfil === 'tecnico' && turnos.includes(x.turno))) && (S.gestDeslig || x.status !== 'desligado'))
+  const base = DB.colab.filter(x => (prog || (x.perfil === 'tecnico' && turnos.includes(x.turno))) && (S.gestDeslig || x.status !== 'desligado'));
+  const q = semAcento((S.colabQ || '').trim()), pf = prog ? (S.colabPerfil || '') : '';
+  const lista = base.filter(x => (!pf || x.perfil === pf) && (!q || q.split(/\s+/).every(w => semAcento([x.nome, x.login, x.funcao, x.codigo, x.curtoCalc].filter(Boolean).join(' ')).includes(w))))
     .sort((a, b) => (a.turno || 'Z').localeCompare(b.turno || 'Z') || ['ativo', 'afastado', 'desligado'].indexOf(a.status) - ['ativo', 'afastado', 'desligado'].indexOf(b.status) || a.nome.localeCompare(b.nome));
-  const nDeslig = DB.colab.filter(x => (prog || turnos.includes(x.turno)) && x.status === 'desligado').length;
+  return { prog, base, lista };
+}
+function colabLinhas(turnos) {
+  const { prog, lista } = colabLista(turnos);
   const btn = (acao, id, rot) => `<button class="btn sm" data-act="colab" data-acao="${acao}" data-id="${id}">${rot}</button>`;
-  return `<div class="acoes" style="margin:0 0 10px"><button class="btn sm primary" data-act="colab" data-acao="novo">+ Cadastrar colaborador</button>
-      ${nDeslig ? `<button class="chip ${S.gestDeslig ? 'on' : ''}" data-act="gest-deslig">Mostrar desligados (${nDeslig})</button>` : ''}</div>
-    <div class="rolagem"><table class="tabela"><thead><tr><th>Colaborador</th>${prog ? '<th>Perfil</th><th>Turno</th>' : ''}<th>Login</th><th>Situação</th><th>Equipe hoje</th><th>Ações</th></tr></thead><tbody>
-    ${lista.map(x => `<tr><td><b>${esc(x.nome)}</b><br><span class="small muted">${esc(x.funcao)} · aparece como “${esc(x.curtoCalc)}”</span></td>${prog ? `<td>${PERFIS[x.perfil] || ''}${x.perfil_volta_em ? `<br><span class="small muted">temporário · volta a ${PERFIS[x.perfil_original] || '?'} em ${brISO(x.perfil_volta_em)}</span>` : ''}</td><td>${x.turma ? 'Turma ' + x.turma : x.turno || '–'}</td>` : ''}<td class="small">${esc(x.login)}${x.trocar_senha ? '<br><span class="muted">senha provisória</span>' : ''}</td><td>${tagStatus(x)}</td>
+  if (!lista.length) return `<tr><td colspan="${prog ? 7 : 5}" class="muted small">Nenhum colaborador com esse filtro.</td></tr>`;
+  return lista.map(x => `<tr><td><b>${esc(x.nome)}</b><br><span class="small muted">${esc(x.funcao)} · aparece como “${esc(x.curtoCalc)}”</span></td>${prog ? `<td>${PERFIS[x.perfil] || ''}${x.perfil_volta_em ? `<br><span class="small muted">temporário · volta a ${PERFIS[x.perfil_original] || '?'} em ${brISO(x.perfil_volta_em)}</span>` : ''}</td><td>${x.turma ? 'Turma ' + x.turma : x.turno || '–'}</td>` : ''}<td class="small">${esc(x.login)}${x.trocar_senha ? '<br><span class="muted">senha provisória</span>' : ''}</td><td>${tagStatus(x)}</td>
       <td>${equipeDe(x.id) ? 'Equipe ' + equipeDe(x.id) : '<span class="muted">–</span>'}</td>
       <td><div style="display:flex;gap:6px;flex-wrap:wrap">${x.id === DB.me.id ? '<span class="small muted">você</span>' : (x.status === 'ativo' ? btn('afastar', x.id, 'Afastar') + (x.perfil === 'tecnico' ? btn('transferir', x.id, 'Transferir') : '') + (prog ? btn('perfil', x.id, 'Mudar perfil') : '') + btn('desligar', x.id, 'Desligar')
-        : x.status === 'afastado' ? btn('reativar', x.id, 'Reativar') + (prog ? btn('perfil', x.id, 'Mudar perfil') : '') + btn('desligar', x.id, 'Desligar') : btn('reativar', x.id, 'Readmitir')) + (x.status !== 'desligado' ? btn('senha', x.id, '🔑 Nova senha') : '')}</div></td></tr>`).join('')}
+        : x.status === 'afastado' ? btn('reativar', x.id, 'Reativar') + (prog ? btn('perfil', x.id, 'Mudar perfil') : '') + btn('desligar', x.id, 'Desligar') : btn('reativar', x.id, 'Readmitir')) + (x.status !== 'desligado' ? btn('senha', x.id, '🔑 Nova senha') : '')}</div></td></tr>`).join('');
+}
+const colabContagem = (turnos) => { const { base, lista } = colabLista(turnos); return lista.length === base.length ? `${base.length} na lista` : `${lista.length} de ${base.length}`; };
+function tabelaColab(turnos) {
+  const { prog, base } = colabLista(turnos);
+  const nDeslig = DB.colab.filter(x => (prog || turnos.includes(x.turno)) && x.status === 'desligado').length;
+  const perfis = prog ? Object.keys(PERFIS).filter(p => base.some(x => x.perfil === p)) : [];
+  if (S.colabPerfil && !perfis.includes(S.colabPerfil)) S.colabPerfil = '';
+  return `<div class="acoes" style="margin:0 0 10px"><button class="btn sm primary" data-act="colab" data-acao="novo">+ Cadastrar colaborador</button>
+      ${nDeslig ? `<button class="chip ${S.gestDeslig ? 'on' : ''}" data-act="gest-deslig">Mostrar desligados (${nDeslig})</button>` : ''}</div>
+    <div class="acoes" style="margin:0 0 8px;align-items:center"><input id="colab-q" type="search" value="${esc(S.colabQ || '')}" placeholder="🔍 Buscar por nome, login, função ou código" autocomplete="off" style="flex:1;min-width:220px;max-width:420px">
+      <span class="small muted" id="colab-n">${colabContagem(turnos)}</span></div>
+    ${perfis.length > 1 ? `<div class="acoes" style="margin:0 0 10px;flex-wrap:wrap"><button class="chip ${!S.colabPerfil ? 'on' : ''}" data-act="colab-perfil" data-p="">Todos (${base.length})</button>${perfis.map(p => `<button class="chip ${S.colabPerfil === p ? 'on' : ''}" data-act="colab-perfil" data-p="${p}">${PERFIS[p]} (${base.filter(x => x.perfil === p).length})</button>`).join('')}</div>` : ''}
+    <div class="rolagem"><table class="tabela"><thead><tr><th>Colaborador</th>${prog ? '<th>Perfil</th><th>Turno</th>' : ''}<th>Login</th><th>Situação</th><th>Equipe hoje</th><th>Ações</th></tr></thead><tbody id="colab-corpo" data-turnos="${turnos.join('')}">
+    ${colabLinhas(turnos)}
     </tbody></table></div>`;
 }
 const cardLog = n => `<div class="card"><h2>Histórico de alterações</h2><ul class="feed">${DB.log.slice(0, n).map(l => `<li><span class="h">${l.quando.split(' ')[0]}</span><span>${esc(l.acao)}<br><span class="small muted">${esc(l.quem)} · ${l.quando.split(' ')[1] || ''}</span></span></li>`).join('') || '<li><span></span><span class="muted small">Nenhuma alteração ainda.</span></li>'}</ul></div>`;
@@ -6654,6 +6672,7 @@ document.addEventListener('click', async e => {
     }
     case 'salvar-colab': salvarColab(); return;
     case 'gest-deslig': S.gestDeslig = !S.gestDeslig; break;
+    case 'colab-perfil': S.colabPerfil = el.dataset.p || ''; break;
     case 'add-eq': { const tt = T(), l = EQ(tt), livres = ativos(tt).filter(id => !l.some(e => e.membros.includes(id))); l.push({ n: l.length + 1, membros: livres.slice(0, 2) }); S.eqSujo[tt] = true; S.novo = novoVazio(); break; }
     case 'rem-eq': { const tt = T(); EQ(tt).pop(); S.eqSujo[tt] = true; S.novo = novoVazio(); break; }
     case 'salvar-equipes': salvarEquipes(T()); S.novo = novoVazio(); toast('Equipes do dia salvas'); break;
@@ -6938,6 +6957,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'hvg-q') { HVG.q = e.target.value; return; }
+  if (e.target.id === 'colab-q') { S.colabQ = e.target.value; const tb = $('colab-corpo'), t = (tb?.dataset.turnos || '').split(''); if (tb) { tb.innerHTML = colabLinhas(t); $('colab-n').textContent = colabContagem(t); } return; }
   if (e.target.dataset?.qd) { const q = qdDados(dataOp(), T()), p = e.target.dataset.qd.split('.'); let o = q; p.slice(0, -1).forEach(k => o = o[k]);
     o[p[p.length - 1]] = /\.(km)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value; qdSalvar(dataOp(), T()); return; }
   if (e.target.dataset?.af) { ALC.form[e.target.dataset.af] = e.target.value; const b = $('alc-salvar'); if (b) b.disabled = !alcFormOk() || ALC.salvando; return; }
