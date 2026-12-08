@@ -725,7 +725,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.64';
+const VERSAO = '2.65';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1853,11 +1853,11 @@ const ABAS = {
   sup: [['turno', 'Turno'], ['novo', 'Novo trem'], ['equipes', 'Equipes'], ['tecvisao', 'Visão do técnico'], ['gestao', 'Gestão da equipe'], ['apont', 'Apontamentos'], ['histvg', 'Histórico do vagão'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   esp: [['validacao', 'Validação'], ['tecvisao', 'Visão do técnico'], ['planos', 'Planos especiais'], ['planosded', 'Planos: técnicos dedicados'], ['relplanos', 'Relatório de planos'], ['validados', 'Validados'], ['itens', 'Itens validados'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   tec: [['meu', 'Meu turno'], ['apont', 'Apontamentos'], ['notas', 'Notas Abertas SAP']],
-  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['planosded', 'Planos especiais: técnicos dedicados'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
-  pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camtrem', 'Câmeras: trem sem inspeção']],
+  prog: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['planosded', 'Planos especiais: técnicos dedicados'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camvgs', 'Câmeras: vagões reincidentes'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
+  pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camvgs', 'Câmeras: vagões reincidentes'], ['camtrem', 'Câmeras: trem sem inspeção']],
   vis: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos']],
-  cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
-  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']],
+  cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camvgs', 'Vagões reincidentes'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
+  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camvgs', 'Vagões reincidentes'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']],
   pla: [['planosded', 'Planos especiais'], ['histvg', 'Histórico do vagão']]
 };
 // apagar trem: programador, ou o líder (supervisor) nos trens do próprio turno
@@ -1887,7 +1887,7 @@ const MOD_INFO = {
   aderencia: ['🎯', 'Aderência à revista'], tabela: ['🗒', 'Tabela operacional completa'], naorev: ['🚫', 'Vagões que não foram revisados'],
   materiais: ['🔩', 'Materiais consumidos e vagões'], sugestoes: ['💡', 'Sugestões enviadas pelo time'], cadastros: ['⚙️', 'Cadastros e configurações'],
   camnovo: ['📷', 'Registrar apontamento do Portal de Câmeras'], cammeus: ['🗃', 'Ocorrências lançadas por você'], camhist: ['🎞', 'Histórico de ocorrências das câmeras'],
-  planosded: ['📋', 'Vagões com plano especial no pátio e chegando: marcar Realizado'], camdash: ['📺', 'Dashboard do Portal de Câmeras'], camescala: ['🗓', 'Escala e turmas das câmeras'], camtrem: ['🚫', 'Trens que o Portal de Câmeras não inspecionou, com alerta ao líder']
+  planosded: ['📋', 'Vagões com plano especial no pátio e chegando: marcar Realizado'], camdash: ['📺', 'Dashboard do Portal de Câmeras'], camvgs: ['🔁', 'Vagões com mais apontamentos e repetidos pelo mesmo motivo'], camescala: ['🗓', 'Escala e turmas das câmeras'], camtrem: ['🚫', 'Trens que o Portal de Câmeras não inspecionou, com alerta ao líder']
 };
 function telaInicio() {
   const nome = DB.me.nome.split(' ')[0], mods = ABAS[S.papel];
@@ -2941,7 +2941,7 @@ function renderModal() {
   const M = S.modal;
   $('modal').hidden = !M;
   if (!M) return;
-  $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, matcad: modalMatCad, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
+  $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, camvag: modalCamVag, matcad: modalMatCad, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
 }
 function blocoArvore(M) {
   if (!RECURSOS.arvoreFalhas) return '';
@@ -5467,7 +5467,7 @@ function camFotos(lista) {
   camFotosPend = true;
   setTimeout(async () => {
     try { const { data } = await sb.storage.from('fotos').createSignedUrls(falta, 3600); (data || []).forEach(x => { if (x.signedUrl) CAM.urls[x.path] = { u: x.signedUrl, em: Date.now() }; }); } catch {}
-    camFotosPend = false; camRender();
+    camFotosPend = false; camRender(); if (S.modal?.tipo === 'camvag') renderModal();
   });
 }
 const camThumb = a => { const u = camUrl(a.foto); return u ? `<a class="cam-foto" href="${esc(u)}" target="_blank" rel="noopener" title="Abrir a foto"><img src="${esc(u)}" alt="Foto do defeito no ${esc(a.vagao)}" loading="lazy"></a>` : '<span class="cam-foto vazia" aria-hidden="true">📷</span>'; };
@@ -5597,6 +5597,55 @@ function camCSV() {
     a.enviado_em ? quandoCam(a.enviado_em) : '', a.trem_prefixo, a.trem_pos_ficha, a.retorno ? CAM_RET[a.retorno][0].replace(/^\S+ /, '') : '', a.retorno_obs, a.retorno_em ? quandoCam(a.retorno_em) : '',
     a.retorno_por ? C(a.retorno_por).nome : '', a.concluido_em ? quandoCam(a.concluido_em) : '', a.editado_em ? quandoCam(a.editado_em) : '']));
   baixarCSV(L, 'portal-cameras-' + CAM.de + '-a-' + CAM.ate + '.csv');
+}
+// v2.65: vagões reincidentes no Portal de Câmeras (sem SQL: usa os apontamentos do período já carregados).
+// Lista 1: vagões com mais apontamentos. Lista 2: vagões apontados mais de uma vez pelo mesmo motivo.
+// Motivo = tipo de avaria (mesma classificação do dashboard); em "Outros", o texto do apontamento.
+const camVgChave = a => a.vag_num || vagNum(a.vagao) || String(a.vagao || '');
+const camMotivo = a => { const t = camTipo(a); return t !== 'Outros' ? t : 'Outros: ' + camTxt(a).replace(/\s+/g, ' ').trim(); };
+const camDia = a => isoData(new Date(a.criado_em));
+const camVgLista = () => camFiltros(CAM.lista, { ...CAM.f, st: '', ret: '' });
+const camVgOrdem = (a, b) => b.n - a.n || b.ult.localeCompare(a.ult) || a.vagao.localeCompare(b.vagao);
+function camVgGrupos(l, porMotivo) {
+  const g = {};
+  l.forEach(a => { const k = camVgChave(a) + (porMotivo ? '|' + camMotivo(a) : ''), x = g[k] ||= { k, vk: camVgChave(a), vagao: a.vagao, motivo: porMotivo ? camMotivo(a) : '', l: [], ult: '' };
+    x.l.push(a); if (a.criado_em > x.ult) { x.ult = a.criado_em; x.vagao = a.vagao; } });
+  return Object.values(g).map(x => (x.n = x.l.length, x.dias = new Set(x.l.map(camDia)).size, x.conf = x.l.filter(a => CAM_CONF.includes(a.retorno)).length, x.nx = x.l.filter(a => a.retorno === 'nao_existia').length, x)).sort(camVgOrdem);
+}
+const camVgRet = x => [x.conf && `<span style="color:var(--ok)">${x.conf} confirmado(s)</span>`, x.nx && `<span style="color:var(--bad)">${x.nx} não existia</span>`].filter(Boolean).join(' · ') || '<span class="muted">–</span>';
+const camVgBt = (x, m) => `<button class="btn sm" data-act="cam-vag" data-v="${esc(x.vk)}"${m ? ` data-m="${esc(x.motivo)}"` : ''} style="font-weight:800">${esc(x.vagao)}</button>`;
+function camVgs() {
+  camGarantir();
+  const f = CAM.f, l = camVgLista(), todos = camVgGrupos(l, false), rep = camVgGrupos(l, true).filter(x => x.n > 1), n1 = CAM.vgVer1 || 30, n2 = CAM.vgVer2 || 30;
+  const mais = (k, tot, vis) => tot > vis ? `<button class="btn" style="margin-top:10px" data-act="cam-vg-mais" data-v="${k}">Mostrar mais ${Math.min(30, tot - vis)} de ${tot - vis}</button>` : '';
+  const vazio = t => `<p class="muted small" style="margin:0">${CAM.carregando && !CAM.em ? 'Carregando…' : t}</p>`;
+  return camAviso() + `<div class="card"><h2>Vagões reincidentes <span class="dir">${camRestrito() ? (DB.me.turma ? 'Turma ' + DB.me.turma + ' · ' : 'seus apontamentos · ') : ''}${todos.length} vagão(ões) · ${l.length} apontamento(s) no período</span></h2>
+    <div class="cam-busca">${camPeriodo()}<label class="campo">Vagão<input data-cam="vag" value="${esc(f.vag)}" placeholder="número do vagão" inputmode="search" autocomplete="off"></label>
+      ${camRestrito() ? '' : `<label class="campo">Turma<select data-cam="turma"><option value="">Todas</option>${TURMAS.map(t => `<option value="${t}" ${f.turma === String(t) ? 'selected' : ''}>Turma ${t}</option>`).join('')}</select></label>`}
+      <span class="bts"><button class="btn" data-act="cam-buscar">↻ Atualizar</button>${f.vag || f.turma || f.por || f.turno ? '<button class="btn" data-act="cam-limpar">✕ Limpar</button>' : ''}</span></div>
+    <p class="small muted" style="margin:0">Toque no vagão para ver os apontamentos dele. Vale só o período escolhido; para o histórico completo de um vagão, use a aba Histórico do vagão.</p></div>
+  <div class="grid"><div class="card larga"><h2>Vagões com mais apontamentos <span class="dir">${todos.length}</span></h2>
+    ${todos.length ? `<div class="rolagem alto"><table class="tabela compacta"><thead><tr><th>#</th><th>Vagão</th><th class="num">Apont.</th><th>Motivos</th><th>Retorno do revisor</th><th>Último</th></tr></thead><tbody>
+    ${todos.slice(0, n1).map((x, i) => { const m = {}; x.l.forEach(a => { const t = camTipo(a); m[t] = (m[t] || 0) + 1; });
+      return `<tr><td class="muted">${i + 1}</td><td>${camVgBt(x)}</td><td class="num"><b>${x.n}</b></td><td class="small" style="min-width:160px">${Object.entries(m).sort((a, b) => b[1] - a[1]).map(([t, v]) => esc(t) + (v > 1 ? ' ×' + v : '')).join(' · ')}</td><td class="small">${camVgRet(x)}</td><td class="small">${quandoCam(x.ult)}</td></tr>`; }).join('')}
+    </tbody></table></div>${mais(1, todos.length, n1)}` : vazio(f.vag ? 'Nenhum apontamento desse vagão no período.' : 'Nenhum apontamento no período.')}</div>
+  <div class="card larga"><h2>Mais de um apontamento pelo mesmo motivo <span class="dir">${new Set(rep.map(x => x.vk)).size} vagão(ões)</span></h2>
+    <p class="small muted" style="margin:0 0 8px">Motivo = tipo de avaria, a mesma classificação do dashboard (em “Outros”, o texto do apontamento). ⚠ marca repetição no mesmo dia: pode ser apontamento em dobro.</p>
+    ${rep.length ? `<div class="rolagem alto"><table class="tabela compacta"><thead><tr><th>Vagão</th><th>Motivo</th><th class="num">Vezes</th><th>Datas</th><th>Retorno do revisor</th></tr></thead><tbody>
+    ${rep.slice(0, n2).map(x => `<tr><td>${camVgBt(x, true)}</td><td class="small" style="min-width:140px">${esc(x.motivo.replace(/^Outros: /, 'Outros · “') + (x.motivo.startsWith('Outros: ') ? '”' : ''))}</td><td class="num"><b>${x.n}</b>${x.dias < x.n ? ' <span title="mais de um no mesmo dia" style="color:var(--warn)">⚠</span>' : ''}</td>
+      <td class="small">${x.l.map(a => quandoCam(a.criado_em).split(' ')[0]).reverse().join(', ')}</td><td class="small">${camVgRet(x)}</td></tr>`).join('')}
+    </tbody></table></div>${mais(2, rep.length, n2)}` : vazio('Nenhum vagão com o mesmo motivo repetido no período.')}</div></div>`;
+}
+function modalCamVag(M) {
+  const l = camVgLista().filter(a => camVgChave(a) === M.v), sel = M.m ? l.filter(a => camMotivo(a) === M.m) : l, vis = sel.length ? sel : l;
+  camFotos(vis);
+  return `<h3>${esc(l[0]?.vagao || M.v)} <span class="small muted">· ${l.length} apontamento(s) no período</span></h3>
+    ${M.m ? `<div class="chips" style="margin:0 0 8px"><button class="chip on" data-act="cam-vag" data-v="${esc(M.v)}" data-m="${esc(M.m)}">${esc(M.m.replace(/^Outros: .*/, 'Outros (mesmo texto)'))} ${sel.length}</button><button class="chip" data-act="cam-vag" data-v="${esc(M.v)}">Todos ${l.length}</button></div>` : ''}
+    ${vis.length ? `<div class="rolagem"><table class="tabela"><thead><tr><th>Foto</th><th>Apontado em</th><th>Apontamento</th><th>Situação</th></tr></thead><tbody>
+    ${vis.map(a => { const r = a.retorno && CAM_RET[a.retorno], [stl, stc] = CAM_ST[camStatus(a)];
+      return `<tr><td>${camThumb(a)}</td><td class="small"><button class="btn sm" data-act="cam-eventos" data-id="${a.id}" title="Auditoria">${quandoCam(a.criado_em)}</button><br><span class="muted">${esc(C(a.por).nome)}</span></td><td class="small" style="min-width:220px">${esc(a.descricao || '–')}<br><span class="muted">${esc(camTipo(a))}${a.retorno_obs ? ' · revisor: “' + esc(a.retorno_obs) + '”' : ''}</span></td>
+        <td class="small" style="min-width:150px"><span class="tag ${stc}" style="white-space:normal">${stl}</span>${r ? `<br><span class="tag ${r[1]}" style="margin-top:4px;white-space:normal">${r[0]}</span>` : ''}${a.trem_prefixo || a.prefixo ? `<br><span class="muted">Trem ${esc(a.trem_prefixo || a.prefixo)}${a.trem_pos_ficha != null ? ', pos. ' + esc(a.trem_pos_ficha) : ''}</span>` : ''}</td></tr>`; }).join('')}
+    </tbody></table></div><p class="small muted" style="margin:8px 0 0">Toque na data para ver a auditoria do apontamento.</p>` : '<p class="muted">Nenhum apontamento desse vagão no período.</p>'}`;
 }
 // v2.13: tipo de avaria do apontamento de câmera, por palavra-chave do texto livre (ordem importa: o primeiro que casar vale).
 // Usado na análise dos vagões que baixam a taxa de confirmação (retorno "defeito não existia").
@@ -5960,11 +6009,11 @@ const VIEWS = {
   sup: { histvg: vistaHistVagao, turno: supTurno, novo: supNovo, equipes: supEquipes, tecvisao: supVisaoTec, gestao: supGestao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
   tec: { meu: tecMeu, apont: vistaApont, notas: vistaNotas },
   esp: { histvg: vistaHistVagao, planosded: vistaPlanosDed, validacao: espValidacao, tecvisao: supVisaoTec, planos: espPlanos, relplanos: espRelPlanos, validados: espValidados, itens: espItens, vagao: progVagao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
-  prog: { histvg: vistaHistVagao, planosded: vistaPlanosDed, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
-  pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camtrem: camTrem },
+  prog: { histvg: vistaHistVagao, planosded: vistaPlanosDed, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
+  pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camtrem: camTrem },
   vis: { geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, freio: vistaFreio, retidos: vistaRetidos },
-  cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camescala: camEscala, camtrem: camTrem },
-  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camescala: camEscala, camtrem: camTrem },
+  cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem },
+  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem },
   pla: { planosded: vistaPlanosDed, histvg: vistaHistVagao }
 };
 
@@ -6738,11 +6787,13 @@ document.addEventListener('click', async e => {
     case 'cam-buscar': if (!precisaNuvem()) return; toast('Atualizando…'); await camCarregar(true); break;
     case 'cam-csv': camCSV(); return;
     case 'cam-grupo': S.modal = { tipo: 'camgrupo', k: v }; renderModal(); return;
+    case 'cam-vag': S.modal = { tipo: 'camvag', v, m: el.dataset.m || '' }; renderModal(); return;
+    case 'cam-vg-mais': CAM['vgVer' + v] = (CAM['vgVer' + v] || 30) + 30; break;
     case 'cam-voltar': if (S.modal?.volta) { S.modal = S.modal.volta; renderModal(); } return;
     case 'cam-grupo-csv': { const [tit, fn] = CAM_GRUPOS[v], L = [['Vagão', 'Trem', 'Posição na ficha', 'Status', 'Retorno', 'Observação do revisor', 'Assistente', 'Turma', 'Apontado em', 'Enviado ao revisor em', 'Descrição', 'Tipo de avaria', 'Apontamento de dúvida']];
       fn(camDashLista()).forEach(a => L.push([a.vagao, a.trem_prefixo || a.prefixo, a.trem_pos_ficha, CAM_ST[camStatus(a)][0], a.retorno ? CAM_RET[a.retorno][0].replace(/^\S+ /, '') : '', a.retorno_obs, C(a.por).nome, a.turma ? 'Turma ' + a.turma : '', quandoCam(a.criado_em), a.enviado_em ? quandoCam(a.enviado_em) : '', a.descricao, camTipo(a), camDuvida(a) ? 'Sim' : 'Não']));
       baixarCSV(L, 'portal-cameras-' + semAcento(tit).toLowerCase().replace(/\W+/g, '-') + '-' + CAM.de + '-a-' + CAM.ate + '.csv'); return; }
-    case 'cam-eventos': { if (!precisaNuvem()) return; const id = el.dataset.id; S.modal = { tipo: 'camev', id, ev: null, volta: S.modal?.tipo === 'camgrupo' ? S.modal : null }; renderModal();
+    case 'cam-eventos': { if (!precisaNuvem()) return; const id = el.dataset.id; S.modal = { tipo: 'camev', id, ev: null, volta: ['camgrupo', 'camvag'].includes(S.modal?.tipo) ? S.modal : null }; renderModal();
       const { data, error } = await sb.from('cam_eventos').select('*').eq('apont_id', id).order('quando').order('id');
       if (S.modal?.tipo === 'camev' && S.modal.id === id) { S.modal.ev = error ? [] : data; renderModal(); } if (error) toast('⚠ ' + error.message); return; }
     case 'cam-ret': {
