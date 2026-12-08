@@ -221,6 +221,11 @@ label.campo textarea { min-height: 120px; font-family: ui-monospace, Menlo, mono
 .ded-linha:first-of-type { border-top: 0; }
 .ded-acoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 280px; justify-content: flex-end; }
 .ded-acoes .inp { flex: 1 1 200px; min-height: 36px; font-size: 14px; }
+.ded-fotos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ded-fotos label.btn { position: relative; overflow: hidden; }
+.ded-fotos input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ded-trem { margin: 0 0 10px; }
+.ded-trem-cab { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; cursor: pointer; color: var(--ink); font: inherit; }
 .secao { font-size: 13px; font-weight: 800; color: var(--title); text-transform: uppercase; letter-spacing: .5px; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .grade-sap { display: grid; grid-template-columns: 28px repeat(4, 1fr); gap: 6px; align-items: center; margin-bottom: 4px; }
 .grade-sap > b { text-align: center; font-size: 13px; color: var(--muted); }
@@ -720,7 +725,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.63';
+const VERSAO = '2.64';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -995,7 +1000,10 @@ async function carregarDedicados(forcar) {
   try {
     const cheio = forcar || !PDED.maxId || Date.now() - PDED.cheioEm > 6 * 3600e3;
     const desde = new Date(Date.now() - DED_DIAS * 864e5).toISOString();
-    const novos = await tudo(() => { const q = sb.from('planos_dedicados').select('id,vagao,plano,realizado,obs,trem_id,quando,por'); return (cheio ? q.gte('quando', desde) : q.gt('id', PDED.maxId)).order('id'); });
+    // sem o SQL 60 (coluna foto_url), lê sem a foto em vez de travar a tela
+    const ler = cols => tudo(() => { const q = sb.from('planos_dedicados').select(cols); return (cheio ? q.gte('quando', desde) : q.gt('id', PDED.maxId)).order('id'); });
+    const novos = await ler('id,vagao,plano,realizado,obs,trem_id,quando,por' + (PDED.semFoto ? '' : ',foto_url')).catch(e => {
+      if (PDED.semFoto || !/foto_url/i.test(String(e?.message || ''))) throw e; PDED.semFoto = true; return ler('id,vagao,plano,realizado,obs,trem_id,quando,por'); });
     const base = cheio ? [] : PDED.lista.filter(r => typeof r.id === 'number'), rows = base.concat(novos);
     // marcação ainda na fila do aparelho (sem sinal) continua valendo
     FILA.filter(o => o.tabela === 'planos_dedicados' && o.acao === 'insert').forEach(o => rows.push({ ...o.dados, id: 'f' + o.quando }));
@@ -1486,6 +1494,10 @@ function enviar(op) { if (DEMO) return; marcarTocado(op); FILA.push({ ...op, qua
 const ehRede = e => !e?.code && /fetch|network|Failed|Load failed|NetworkError/i.test(String(e?.message || e));
 async function executar(op) {
   if (op.acao === 'rpc') return (await sb.rpc(op.fn, op.args)).error;
+  if (op.acao === 'upload') {                            // v2.64: só sobe a foto (a linha que aponta para ela vem depois, na fila)
+    const blob = await (await fetch(op.dataURL)).blob();
+    return (await sb.storage.from('fotos').upload(op.path, blob, { contentType: 'image/jpeg', upsert: true })).error;
+  }
   if (op.acao === 'foto') {
     const blob = await (await fetch(op.dataURL)).blob();
     const up = await sb.storage.from('fotos').upload(op.path, blob, { contentType: 'image/jpeg', upsert: true });
@@ -2608,9 +2620,10 @@ function espRelPlanos() {
       </tbody></table>`; }).join('')}` : '<p class="muted small" style="margin:0">Nenhum vagão com plano especial nos trens deste filtro.</p>'}
     <p class="small muted" style="margin:10px 0 0">Revistamento ZTO · gerado em ${dataBR(new Date())} ${agora()} por ${esc(DB.me.nome)}</p></div>`;
 }
-// ---------- v2.63 (SQL 59): Planos especiais dos técnicos dedicados ----------
+// ---------- v2.63 (SQL 59) / v2.64 (SQL 60): Planos especiais dos técnicos dedicados ----------
 // Demanda: vagões com plano pendente (planilha do dia) nos trens do pátio (em revista, aguardando validação ou chegados
-// hoje/ontem) e os que a planilha mostra chegando a ZTO (com previsão). O técnico de planos marca Realizado / Não realizado.
+// hoje/ontem) e os que a planilha mostra chegando a ZTO (com previsão). O técnico de planos marca Realizado / Não realizado,
+// com até 3 fotos por item. v2.64: filtro por tipo de plano, busca pelo vagão e trens que abrem e fecham.
 const PDV = { carga: null, rows: [], carregando: false, erro: '' };
 async function carregarChegando() {
   if (DEMO || OFFLINE || PDV.carregando || !PEND.carga || PDV.carga === PEND.carga) return;
@@ -2625,54 +2638,75 @@ const podeDed = () => ehPla() || ehProg();
 const priOrd = p => /alt|urg|1/i.test(p || '') ? 0 : /m[eé]d|2/i.test(p || '') ? 1 : p ? 2 : 3;
 const tagPri = p => p ? `<span class="tag ${priOrd(p) === 0 ? 'bad' : 'neu'}">prioridade ${esc(p)}</span>` : '';
 const quandoCurto = q => q ? dataBR(new Date(q)) + ' ' + horaDe(q) : '';
-function linhaDed(it, k) {
-  const d = dedDe(it.vag, it.plano), eq = it.ex, edit = S.dedEdit === k, pode = podeDed() && S.papel !== 'esp';
-  const st = d ? `<span class="tag ${d.realizado ? 'ok' : 'bad'}">${d.realizado ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc(C(d.por).nome.split(' ').slice(0, 2).join(' '))} · ${quandoCurto(d.quando)}</span>${d.obs ? `<br><span class="small">💬 ${esc(d.obs)}</span>` : ''}`
+// tipo do plano pelo nome da planilha (os dois planos de DDV ficam juntos); nome novo sem regra vira o próprio tipo
+const TIPOS_PLANO = [['Longarina', /long/i], ['DDV', /ddv/i], ['Amparo balanço', /ampar/i], ['Dual', /dual/i], ['Friso', /friso/i], ['Freio isolado', /freio/i]];
+const tipoPlano = nome => (TIPOS_PLANO.find(([, re]) => re.test(nome || '')) || [String(nome || '').trim()])[0];
+const chaveDed = (vag, pl) => 'k' + [...(vag + '|' + pl)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36).replace('-', 'm');
+S.dedFotos = {}; S.dedObs = {}; S.dedFech = {};
+function linhaDed(it) {
+  const k = chaveDed(it.vag, it.plano), d = dedDe(it.vag, it.plano), eq = it.ex, edit = S.dedEdit === k, pode = podeDed() && S.papel !== 'esp';
+  const fotosD = fotosDe(d?.foto_url), novas = S.dedFotos[k] || [];
+  const st = d ? `<span class="tag ${d.realizado ? 'ok' : 'bad'}">${d.realizado ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc(C(d.por).nome.split(' ').slice(0, 2).join(' '))} · ${quandoCurto(d.quando)}</span>${d.obs ? `<br><span class="small">💬 ${esc(d.obs)}</span>` : ''}${btnFotos({ fotos: fotosD }, '📷 Ver foto')}`
     : eq ? `<span class="tag ${eq.ok ? 'ok' : 'bad'}">Equipe da revista: ${eq.ok ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc((eq.por || '').split(' ').slice(0, 2).join(' '))}</span>`
     : '<span class="tag warn">Pendente</span>';
-  const bts = pode && (!d || edit) ? `<div class="ded-acoes"><input class="inp" id="ded-obs-${k}" placeholder="Observação / motivo do Não realizado">
-      <button class="btn sm ok" data-act="ded-marcar" data-ok="1" data-k="${k}" data-vag="${esc(it.vag)}" data-pl="${esc(it.plano)}" data-trem="${esc(it.tremId || '')}">✓ Realizado</button>
-      <button class="btn sm" data-act="ded-marcar" data-ok="0" data-k="${k}" data-vag="${esc(it.vag)}" data-pl="${esc(it.plano)}" data-trem="${esc(it.tremId || '')}">✗ Não realizado</button>${edit ? '<button class="btn sm" data-act="ded-mudar" data-v="">Cancelar</button>' : ''}</div>`
-    : pode ? `<button class="btn sm" data-act="ded-mudar" data-v="${k}">Mudar</button>` : '';
+  const dt = `data-k="${k}" data-vag="${esc(it.vag)}" data-pl="${esc(it.plano)}" data-trem="${esc(it.tremId || '')}"`;
+  const bts = pode && (!d || edit) ? `<div class="ded-acoes"><input class="inp" id="ded-obs-${k}" data-act="ded-obs" data-k="${k}" value="${esc(S.dedObs[k] ?? (edit ? d?.obs || '' : ''))}" placeholder="Observação / motivo do Não realizado">
+      <span class="ded-fotos">${novas.length < MAX_FOTOS ? `<label class="btn sm"><input type="file" accept="image/*" capture="environment" data-act="ded-foto" data-k="${k}">📷 Foto</label><label class="btn sm"><input type="file" accept="image/*" multiple data-act="ded-foto" data-k="${k}">🖼 Galeria</label>` : ''}${novas.length ? `<span class="tag info">${novas.length} foto(s) nova(s)</span><button class="btn sm" data-act="ded-foto-limpar" data-v="${k}" title="Tirar as fotos novas">✕</button>` : ''}${edit && fotosD.length && !novas.length ? `<span class="small muted">${fotosD.length} foto(s) já enviada(s) continuam</span>` : ''}</span>
+      <button class="btn sm ok" data-act="ded-marcar" data-ok="1" ${dt}>✓ Realizado</button>
+      <button class="btn sm" data-act="ded-marcar" data-ok="0" ${dt}>✗ Não realizado</button>${edit ? '<button class="btn sm" data-act="ded-mudar" data-v="">Cancelar</button>' : ''}</div>`
+    : pode ? `<button class="btn sm" data-act="ded-mudar" data-v="${k}">Mudar / foto</button>` : '';
   return `<div class="ded-linha"><div><b>📋 ${esc(it.plano)}</b> ${tagPri(it.pri)}<br>${st}</div>${bts}</div>`;
 }
 function vistaPlanosDed() {
-  if (!PDED.sql) return '<div class="card"><p class="nota" style="margin:0">Para usar esta tela, rode o <b>59-tecnico-planos.sql</b> no Supabase.</p></div>';
+  if (!PDED.sql) return '<div class="card"><p class="nota" style="margin:0">Para usar esta tela, rode o <b>59-tecnico-planos.sql</b> e o <b>60-fotos-planos.sql</b> no Supabase.</p></div>';
   carregarChegando();
-  const ontem = isoData(new Date(Date.now() - 864e5)), feitoPend = S.dedSit !== 'todos';
-  const filtra = (vag, plano) => (S.dedPlano === 'todos' || !S.dedPlano || plano === S.dedPlano) && (!feitoPend || !dedDe(vag, plano)?.realizado);
+  const ontem = isoData(new Date(Date.now() - 864e5)), feitoPend = S.dedSit !== 'todos', q = normCod(S.dedBusca || ''), tipoSel = S.dedTipo || 'todos';
+  const casa = (vag, plano) => (!feitoPend || !dedDe(vag, plano)?.realizado) && (!q || normCod(vag).includes(q));   // tudo menos o tipo (para contar os chips)
+  const contTipo = {};
+  const conta = (vag, plano) => { if (!casa(vag, plano)) return false; const tp = tipoPlano(plano); contTipo[tp] = (contTipo[tp] || 0) + 1; return tipoSel === 'todos' || tp === tipoSel; };
   // 1. no pátio: um vagão aparece uma vez, no trem mais recente
   const patio = DB.trens.filter(t => t.status === 'andamento' || t.validacao?.status === 'pendente' || (t.dataISO >= ontem && t.status !== 'nao_revistado'))
     .sort((a, b) => b.dataISO.localeCompare(a.dataISO) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
-  const vistos = new Set(), grupos = [], todosPlanos = new Set();
+  const vistos = new Set(), grupos = [];
   patio.forEach(t => { const its = [];
     t.vagoes.forEach((c, i) => { if (vistos.has(c)) return; const p = i + 1, ex = (t.pexec || {})[p] || {};
       const nomes = new Set([...planosPendTodos(c).map(x => x.plano), ...Object.keys(ex).filter(n => dedDe(c, n))]); if (!nomes.size) return;
       vistos.add(c);
-      nomes.forEach(n => { todosPlanos.add(n); if (filtra(c, n)) its.push({ vag: c, plano: n, pri: planosPendTodos(c).find(x => x.plano === n)?.prioridade || '', p, tremId: String(t.id).startsWith('demo-') ? '' : t.id, ex: ex[n] }); }); });
-    if (its.length) grupos.push({ t, its: its.sort((a, b) => a.p - b.p || priOrd(a.pri) - priOrd(b.pri)) }); });
+      nomes.forEach(n => { if (conta(c, n)) its.push({ vag: c, plano: n, pri: planosPendTodos(c).find(x => x.plano === n)?.prioridade || '', p, tremId: String(t.id).startsWith('demo-') ? '' : t.id, ex: ex[n] }); }); });
+    if (its.length) grupos.push({ chave: 'p' + t.id, t, its: its.sort((a, b) => a.p - b.p || priOrd(a.pri) - priOrd(b.pri)) }); });
   // 2. chegando a ZTO (planilha com previsão), sem os que já estão no pátio
-  const cheg = PDV.rows.filter(r => !vistos.has(r.vagao)); cheg.forEach(r => todosPlanos.add(r.plano));
-  const chegF = cheg.filter(r => filtra(r.vagao, r.plano)).map(r => ({ vag: r.vagao, plano: r.plano, pri: r.prioridade || '', r }));
-  const gCheg = Object.values(porChave(chegF, x => (x.r.trem || '–') + '|' + (x.r.previsao || ''))).sort((a, b) => String(a[0].r.previsao).localeCompare(String(b[0].r.previsao)));
+  const chegF = PDV.rows.filter(r => !vistos.has(r.vagao) && conta(r.vagao, r.plano)).map(r => ({ vag: r.vagao, plano: r.plano, pri: r.prioridade || '', r }));
+  const gCheg = Object.entries(porChave(chegF, x => (x.r.trem || '–') + '|' + (x.r.previsao || ''))).sort((a, b) => String(a[1][0].r.previsao).localeCompare(String(b[1][0].r.previsao)))
+    .map(([ch, its]) => ({ chave: 'c' + ch, its: its.sort((a, b) => (a.r.posicao || 0) - (b.r.posicao || 0)) }));
   // 3. indicadores do dia
   const hoje = hojeISO(), deHoje = PDED.lista.filter(r => isoData(new Date(r.quando)) === hoje);
-  const nPatio = grupos.reduce((a, g) => a + g.its.filter(x => !dedDe(x.vag, x.plano)?.realizado).length, 0);
-  let k = 0; const linhas = l => l.map(it => linhaDed(it, 'k' + (k++))).join('');
-  const vagBloco = (its, cab) => Object.values(porChave(its, x => x.vag)).map(l => `<div class="ded-vag"><div class="ded-cab"><a href="#" data-act="ver-vagao" data-v="${esc(l[0].vag)}"><b>${esc(l[0].vag)}</b></a> <span class="small muted">${cab(l[0])}</span></div>${linhas(l)}</div>`).join('');
+  const falta = l => l.filter(x => !dedDe(x.vag, x.plano)?.realizado).length;
+  const nPatio = grupos.reduce((a, g) => a + falta(g.its), 0);
+  const vagBloco = (its, cab) => Object.values(porChave(its, x => x.vag)).map(l => `<div class="ded-vag"><div class="ded-cab"><a href="#" data-act="ver-vagao" data-v="${esc(l[0].vag)}"><b>${esc(l[0].vag)}</b></a> <span class="small muted">${cab(l[0])}</span></div>${l.map(linhaDed).join('')}</div>`).join('');
+  // trem que abre e fecha (começa aberto); com busca, abre sempre
+  const bloco = (g, tit, sub, cab) => { const fech = !q && S.dedFech[g.chave], nv = new Set(g.its.map(x => x.vag)).size, nf = falta(g.its);
+    return `<div class="ded-trem"><button class="ded-trem-cab" data-act="ded-trem" data-v="${esc(g.chave)}" aria-expanded="${!fech}"><span><b>${fech ? '▸' : '▾'} ${tit}</b><br><span class="small muted">${sub}</span></span><span class="small">${nf ? `<span class="tag warn">${nf} a fazer</span>` : '<span class="tag ok">✓ tudo feito</span>'} <span class="muted">${nv} vagão(ões)</span></span></button>${fech ? '' : vagBloco(g.its, cab)}</div>`; };
+  const todasChaves = [...grupos, ...gCheg].map(g => g.chave), algumAberto = todasChaves.some(c => !S.dedFech[c]);
+  const tipos = Object.entries(contTipo).sort((a, b) => b[1] - a[1]);
+  if (tipoSel !== 'todos' && !contTipo[tipoSel]) tipos.push([tipoSel, 0]);
   const recentes = PDED.lista.slice().sort((a, b) => String(b.quando).localeCompare(String(a.quando))).slice(0, 25);
-  return `<p class="nota">Vagões com <b>plano especial pendente</b> na planilha do dia (${PEND.quando ? 'enviada ' + quandoCurto(PEND.quando) : 'ainda não enviada'}): primeiro os que estão <b>no pátio</b>, depois os que estão <b>chegando a ZTO</b>. Marque <b>Realizado</b> quando fizer a inspeção: o aviso sai do vagão para as equipes da revista. <b>Não realizado</b> pede o motivo e mantém o aviso.</p>
-  <div class="kpis">${kpi('Pendentes no pátio', fmt(nPatio), grupos.length + ' trem(ns)')}${kpi('Chegando', fmt(chegF.filter(x => !dedDe(x.vag, x.plano)?.realizado).length), gCheg.length + ' trem(ns) com previsão')}${kpi('Realizados hoje', fmt(deHoje.filter(r => r.realizado).length), 'pelos técnicos de planos')}${kpi('Não realizados hoje', fmt(deHoje.filter(r => !r.realizado).length), 'com motivo')}</div>
-  <div class="card" data-sem-print><div class="linha-campos"><label class="campo">Plano<select data-act="ded-plano"><option value="todos">Todos</option>${[...todosPlanos].sort().map(n => `<option ${n === S.dedPlano ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
-    <div class="chips"><button class="chip ${feitoPend ? 'on' : ''}" data-act="ded-sit" data-v="pend">Falta fazer</button><button class="chip ${feitoPend ? '' : 'on'}" data-act="ded-sit" data-v="todos">Todos, com os realizados</button></div></div>
+  return `<p class="nota">Vagões com <b>plano especial pendente</b> na planilha do dia (${PEND.quando ? 'enviada ' + quandoCurto(PEND.quando) : 'ainda não enviada'}), agrupados por trem: primeiro os que estão <b>no pátio</b>, depois os que estão <b>chegando a ZTO</b>. Marque <b>Realizado</b> quando fizer a inspeção, com foto se puder: o aviso sai do vagão para as equipes da revista. <b>Não realizado</b> pede o motivo e mantém o aviso.</p>
+  <div class="kpis">${kpi('Pendentes no pátio', fmt(nPatio), grupos.length + ' trem(ns)')}${kpi('Chegando', fmt(falta(chegF)), gCheg.length + ' trem(ns) com previsão')}${kpi('Realizados hoje', fmt(deHoje.filter(r => r.realizado).length), 'pelos técnicos de planos')}${kpi('Não realizados hoje', fmt(deHoje.filter(r => !r.realizado).length), 'com motivo')}</div>
+  <div class="card ded-filtros" data-sem-print>
+    <label class="campo" style="margin:0 0 8px">Vagão<span class="busca-linha"><input id="ded-q" value="${esc(S.dedBusca || '')}" placeholder="nº do vagão (ex.: 840094 ou HPT 840094-6)" inputmode="search" autocomplete="off">
+      ${S.dedBusca ? '<button class="btn sm" data-act="ded-busca-limpar">✕ Limpar</button>' : '<button class="btn sm primary" data-act="ded-buscar">🔍 Buscar</button>'}</span></label>
+    <div class="small muted" style="margin:0 0 4px">Tipo de plano</div>
+    <div class="chips"><button class="chip ${tipoSel === 'todos' ? 'on' : ''}" data-act="ded-tipo" data-v="todos">Todos (${Object.values(contTipo).reduce((a, b) => a + b, 0)})</button>${tipos.map(([tp, n]) => `<button class="chip ${tp === tipoSel ? 'on' : ''}" data-act="ded-tipo" data-v="${esc(tp)}">${esc(tp)} (${n})</button>`).join('')}</div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${feitoPend ? 'on' : ''}" data-act="ded-sit" data-v="pend">Falta fazer</button><button class="chip ${feitoPend ? '' : 'on'}" data-act="ded-sit" data-v="todos">Todos, com os realizados</button>
+      ${todasChaves.length && !q ? `<button class="chip" data-act="ded-trens" data-v="${algumAberto ? 'fechar' : 'abrir'}">${algumAberto ? '▸ Recolher os trens' : '▾ Abrir os trens'}</button>` : ''}</div></div>
   <div class="card"><h2>🚆 No pátio <span class="dir">${grupos.length} trem(ns)</span></h2>
-    ${grupos.length ? grupos.map(g => `<div class="secao">Trem ${esc(g.t.prefixo)} <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:600">${diaRot(g.t.dataISO)} · turno ${g.t.turno} · ${esc(g.t.linha)} · ${g.t.status === 'andamento' ? 'em revista' : 'revistado'} · ${new Set(g.its.map(x => x.vag)).size} vagão(ões)</span></div>
-      ${vagBloco(g.its, x => 'posição ' + posF(g.t, x.p))}`).join('') : `<p class="muted small" style="margin:0">${PEND.carga ? 'Nenhum vagão com plano ' + (feitoPend ? 'pendente ' : '') + 'nos trens do pátio.' : 'A planilha de planos especiais ainda não foi enviada.'}</p>`}</div>
+    ${grupos.length ? grupos.map(g => bloco(g, 'Trem ' + esc(g.t.prefixo), `${diaRot(g.t.dataISO)} · turno ${g.t.turno} · ${esc(g.t.linha)} · ${g.t.status === 'andamento' ? 'em revista' : 'revistado'}`, x => 'posição ' + posF(g.t, x.p))).join('')
+      : `<p class="muted small" style="margin:0">${!PEND.carga ? 'A planilha de planos especiais ainda não foi enviada.' : q || tipoSel !== 'todos' ? 'Nenhum vagão do pátio neste filtro.' : 'Nenhum vagão com plano ' + (feitoPend ? 'pendente ' : '') + 'nos trens do pátio.'}</p>`}</div>
   <div class="card"><h2>🛤 Chegando a ZTO <span class="dir">${PDV.carregando ? 'carregando…' : gCheg.length + ' trem(ns)'}</span></h2>
     ${PDV.erro ? `<p class="small" style="color:var(--bad);margin:0 0 8px">Não foi possível ler a planilha: ${esc(PDV.erro)}</p>` : ''}
-    ${gCheg.length ? gCheg.map(l => `<div class="secao">Trem ${esc(l[0].r.trem || '–')} <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:600">${l[0].r.previsao ? 'previsão ' + quandoCurto(l[0].r.previsao) : ''}${l[0].r.os ? ' · OS ' + esc(l[0].r.os) : ''} · ${new Set(l.map(x => x.vag)).size} vagão(ões)</span></div>
-      ${vagBloco(l.sort((a, b) => (a.r.posicao || 0) - (b.r.posicao || 0)), x => [x.r.posicao != null ? 'posição ' + x.r.posicao : '', x.r.local || ''].filter(Boolean).join(' · '))}`).join('') : `<p class="muted small" style="margin:0">${PDV.carregando ? 'Carregando a planilha…' : 'Nenhum vagão com plano pendente chegando, pela planilha.'}</p>`}</div>
-  <div class="card"><h2>Últimas marcações <span class="dir">técnicos de planos</span></h2>${recentes.length ? `<ul class="feed">${recentes.map(r => `<li><span class="h">${quandoCurto(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.plano)} <span class="tag ${r.realizado ? 'ok' : 'bad'}">${r.realizado ? '✓ Realizado' : '✗ Não realizado'}</span><br><span class="small muted">${esc(C(r.por).nome)}</span>${r.obs ? ` <span class="small">💬 ${esc(r.obs)}</span>` : ''}</span></li>`).join('')}</ul>` : '<span class="muted small">Nenhuma marcação ainda.</span>'}</div>`;
+    ${gCheg.length ? gCheg.map(g => { const r = g.its[0].r; return bloco(g, 'Trem ' + esc(r.trem || '–'), [r.previsao ? 'previsão ' + quandoCurto(r.previsao) : '', r.os ? 'OS ' + esc(r.os) : ''].filter(Boolean).join(' · '), x => [x.r.posicao != null ? 'posição ' + x.r.posicao : '', esc(x.r.local || '')].filter(Boolean).join(' · ')); }).join('')
+      : `<p class="muted small" style="margin:0">${PDV.carregando ? 'Carregando a planilha…' : q || tipoSel !== 'todos' ? 'Nenhum vagão chegando neste filtro.' : 'Nenhum vagão com plano pendente chegando, pela planilha.'}</p>`}</div>
+  <div class="card"><h2>Últimas marcações <span class="dir">técnicos de planos</span></h2>${recentes.length ? `<ul class="feed">${recentes.map(r => `<li><span class="h">${quandoCurto(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.plano)} <span class="tag ${r.realizado ? 'ok' : 'bad'}">${r.realizado ? '✓ Realizado' : '✗ Não realizado'}</span><br><span class="small muted">${esc(C(r.por).nome)}</span>${r.obs ? ` <span class="small">💬 ${esc(r.obs)}</span>` : ''}${btnFotos({ fotos: fotosDe(r.foto_url) })}</span></li>`).join('')}</ul>` : '<span class="muted small">Nenhuma marcação ainda.</span>'}</div>`;
 }
 // todos os vagões já validados ou corrigidos pelo validador, com o que foi apontado
 function espItens() {
@@ -5263,7 +5297,7 @@ function hvgItens() {
   const nomes = new Set([...HVG.pv.map(p => p.plano), ...Object.keys(exec), ...(cod ? PDED.lista.filter(r => r.vagao === cod).map(r => r.plano) : [])]);
   nomes.forEach(nm => {
     const b = HVG.pv.find(p => p.plano === nm), ult = (exec[nm] || [])[0], ded = cod ? dedDe(cod, nm) : null;
-    const dedTxt = ded ? `${ded.realizado ? '✓ Realizado' : '✗ Não realizado'} pelo técnico de planos ${esc(C(ded.por).nome)} em ${quandoCurto(ded.quando)}${ded.obs ? ' · ' + esc(ded.obs) : ''}` : '';
+    const dedTxt = ded ? `${ded.realizado ? '✓ Realizado' : '✗ Não realizado'} pelo técnico de planos ${esc(C(ded.por).nome)} em ${quandoCurto(ded.quando)}${ded.obs ? ' · ' + esc(ded.obs) : ''}${btnFotos({ fotos: fotosDe(ded.foto_url) })}` : '';
     let st, sit;
     if (b?.data_inspecao) { st = 'fech'; sit = `Inspeção registrada no SAP em ${fmtDiaISO(b.data_inspecao)}`; }
     else if (ded?.realizado && !(ult && ult.e.quando > ded.quando)) { st = 'real'; sit = dedTxt + (b ? ' · ainda pendente na base de planos' : ''); }
@@ -6588,14 +6622,25 @@ document.addEventListener('click', async e => {
     case 'esp-filtro': S.espFiltro = v; break;
     case 'ded-sit': S.dedSit = v; S.dedEdit = null; break;
     case 'ded-mudar': S.dedEdit = v || null; break;
+    case 'ded-tipo': S.dedTipo = v; S.dedEdit = null; break;
+    case 'ded-buscar': S.dedBusca = ($('ded-q')?.value || '').trim(); break;
+    case 'ded-busca-limpar': S.dedBusca = ''; break;
+    case 'ded-trem': S.dedFech[v] = !S.dedFech[v]; break;
+    case 'ded-trens': document.querySelectorAll('[data-act=ded-trem]').forEach(b => { S.dedFech[b.dataset.v] = v === 'fechar'; }); break;
+    case 'ded-foto-limpar': delete S.dedFotos[v]; break;
     case 'ded-marcar': {
       if (!podeDed()) return;
       const { k, vag, pl, trem } = el.dataset, ok = el.dataset.ok === '1', obs = ($('ded-obs-' + k)?.value || '').trim();
       if (!ok && !obs) { toast('Escreva o motivo do Não realizado'); $('ded-obs-' + k)?.focus(); return; }
-      const dados = { vagao: vag, plano: pl, realizado: ok, obs: obs || null, trem_id: trem || null, quando: new Date().toISOString(), por: DB.me.id };
+      // fotos novas sobem antes (a fila envia na ordem); sem foto nova, a correção mantém as já enviadas
+      const novas = S.dedFotos[k] || [], ant = dedDe(vag, pl), paths = novas.map((_, i) => `planos/${normCod(vag)}-${Date.now()}-${i + 1}.jpg`);
+      if (novas.length && PDED.semFoto) { toast('Fotos ainda não liberadas no sistema (falta o SQL 60). Marque sem foto por enquanto.'); return; }
+      if (!DEMO) novas.forEach((dataURL, i) => enviar({ acao: 'upload', path: paths[i], dataURL, desc: 'Foto do plano ' + pl + ' no ' + vag }));
+      const foto_url = paths.length ? fotoCampo(paths) : ant?.foto_url || null;
+      const dados = { vagao: vag, plano: pl, realizado: ok, obs: obs || null, trem_id: trem || null, quando: new Date().toISOString(), por: DB.me.id, ...(foto_url ? { foto_url } : {}) };
       PDED.lista.push({ ...dados, id: 'l' + Date.now() }); PDED.em++; dedGuardar();
       enviar({ tabela: 'planos_dedicados', acao: 'insert', dados, desc: 'Plano especial (técnico de planos)' });
-      S.dedEdit = null; toast(ok ? '✓ ' + pl + ' realizado no ' + vag : 'Não realizado registrado: ' + pl + ' no ' + vag); break;
+      delete S.dedFotos[k]; delete S.dedObs[k]; S.dedEdit = null; toast(ok ? '✓ ' + pl + ' realizado no ' + vag : 'Não realizado registrado: ' + pl + ' no ' + vag); break;
     }
     case 'ap-tipo': S.apTipo = v; break;
     case 'validar-trem': S.valTrem = el.dataset.id; break;
@@ -6746,7 +6791,14 @@ document.addEventListener('change', async e => {
   else if (a === 'fech-hora') { lerCampos(); M[el.dataset.k] = el.value; renderModal(); }
   else if (a === 'rel-data') { S.relData = el.value || isoData(new Date()); render(); }
   else if (a === 'papel-sel') { const v = el.value; S.papel = v; S.home = v !== 'tec'; S.modal = null; S.valTrem = null; if (v === 'sup') S.novo = novoVazio(); render(); window.scrollTo(0, 0); }
-  else if (a === 'ded-plano') { S.dedPlano = el.value; S.dedEdit = null; render(); }
+  else if (a === 'ded-obs') S.dedObs[el.dataset.k] = el.value;
+  else if (a === 'ded-foto') {
+    const k = el.dataset.k, l = S.dedFotos[k] ||= [], obs = $('ded-obs-' + k); if (obs) S.dedObs[k] = obs.value;
+    const arqs = [...el.files].slice(0, Math.max(0, MAX_FOTOS - l.length));
+    if (el.files.length > arqs.length) toast(`Cabem ${MAX_FOTOS} fotos por item: entraram ${arqs.length}`);
+    for (const f of arqs) { try { l.push(await reduzirFoto(f)); } catch { toast('Não consegui ler uma das fotos'); } }
+    render();
+  }
   else if (a === 'aba-sel') { const v = el.value; if (v !== 'tecvisao') S.supLanca = false; S.home = false; S.aba[S.papel] = v; if (v === 'novo' && (!S.novo || !S.novo.lidos)) S.novo = novoVazio(); render(); window.scrollTo(0, 0); }
   else if (a === 'rel-turno') { S.relTurno = el.value; S.relPref = 'todos'; render(); }
   else if (a === 'rel-pref') { S.relPref = el.value; render(); }
@@ -6849,6 +6901,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'hvg-q') { e.preventDefault(); hvgBuscar(e.target.value); }
   if (e.key === 'Enter' && e.target.id === 'busca') { S.busca = e.target.value; render(); }
+  if (e.key === 'Enter' && e.target.id === 'ded-q') { e.preventDefault(); S.dedBusca = e.target.value.trim(); render(); }
   if (e.key === 'Enter' && e.target.dataset?.cam === 'vag') { CAM.f.vag = e.target.value.trim(); CAM.ver = 30; render(); }
   if (e.key === 'Enter' && (e.target.id === 'notas-vag' || e.target.id === 'notas-pref')) { NS.q[e.target.dataset.nq] = e.target.value.trim(); if (e.target.id === 'notas-pref') NS.q.trem = ''; buscarNotas(); }
   if (e.key === 'Escape' && S.modal) { S.modal = null; renderModal(); }
