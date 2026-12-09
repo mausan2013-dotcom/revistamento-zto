@@ -725,7 +725,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.66';
+const VERSAO = '2.67';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2347,6 +2347,7 @@ function tagStatus(x) {
   if (x.status === 'afastado') return `<span class="tag warn">Afastado</span><br><span class="small muted">${esc(x.afast_motivo || '')}${x.afast_retorno ? ' · volta ' + brISO(x.afast_retorno) : ''}</span>`;
   return `<span class="tag neu">Desligado</span><br><span class="small muted">${x.deslig_data ? 'em ' + brISO(x.deslig_data) : ''}</span>`;
 }
+// v2.67: base de vagões atualizada com a Base_VGS (SAP, 09/12): 2.273 vagões sem empresa preenchidos e 858 empresas corrigidas.
 // v2.66: busca (nome, login, função, código) e filtro por perfil na tabela de colaboradores. A busca troca só o corpo da tabela, sem perder o foco.
 function colabLista(turnos) {
   const prog = ehProg() && S.papel === 'prog';
