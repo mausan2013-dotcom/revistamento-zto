@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.77';
+const VERSAO = '2.78';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1035,6 +1035,7 @@ const dedGuardar = () => { const d7 = new Date(Date.now() - 7 * 864e5).toISOStri
   lsGravar('rzto_pded', { lista: PDED.lista.filter(r => String(r.quando) > d7).map(({ id, vagao, plano, realizado, obs, trem_id, quando, por, val, val_por, val_antes }) => ({ id, vagao, plano, realizado, obs, trem_id, quando, por, val, val_por, val_antes })) }); };
 // v2.70: validação do especializado ainda na fila do aparelho vale por cima do que veio do banco
 function dedAplicarFila(rows) {
+  [...REJ, ...FILA].filter(o => o.fn === 'pded_reprovar').forEach(o => { const r = rows.find(x => x.id === o.args.p_id); if (r) Object.assign(r, { val: 'reprovado', val_antes: r.val_antes ?? r.realizado, realizado: false, val_por: o.por || r.val_por }); });
   [...REJ, ...FILA].filter(o => o.fn === 'pded_validar').forEach(o => { const r = rows.find(x => x.id === o.args.p_id); if (!r) return;
     const nv = o.args.p_realizado; if (nv == null || nv === r.realizado) Object.assign(r, { val: 'ok', val_por: o.por || r.val_por });
     else Object.assign(r, { val: 'corrigido', val_antes: r.val_antes ?? r.realizado, realizado: nv, val_por: o.por || r.val_por }); });
@@ -1082,7 +1083,8 @@ const dedDe = (cod, plano) => { const r = dedMapa().get(cod + '|' + plano); if (
   return u.ms > (Date.parse(r.quando) || 0) ? null : r; };
 const ehPla = () => DB.me?.perfil === 'tec_planos';
 const planosPendTodos = cod => PEND.mapa[cod] || [];
-const planosPend = cod => planosPendTodos(cod).filter(x => !dedDe(cod, x.plano)?.realizado);
+const dedFeito = (cod, plano) => { const d = dedDe(cod, plano); return !!(d && (d.realizado || d.val === 'reprovado')); };   // v2.78: reprovado = tratado neste trem
+const planosPend = cod => planosPendTodos(cod).filter(x => !dedFeito(cod, x.plano));
 const txtPlanos = l => l.map(x => x.plano).join(', ');
 
 // Notas abertas do SAP (planilha Z369) dos vagões dos trens em andamento, só dos componentes combinados com o PCM (v1.60).
@@ -2613,7 +2615,8 @@ function plaDoTrem(t) {
   return [...[...m.values()].map(r => ({ tipo: 'plano', r, p: pos(r.vagao), vag: r.vagao, val: r.val })),
     // v2.71: o retorno das câmeras de QUALQUER um (revisor, líder, técnico de planos) passa pela validação; o do revisor
     // entra quando a equipe finaliza o bloco, como os apontamentos dela; o do técnico de planos entra na hora
-    ...(CAMT.porTrem[t.id] || []).filter(a => a.retorno && (C(a.retorno_por).perfil === 'tec_planos' || blocoFim(t, a.trem_pos))).map(a => ({ tipo: 'cam', a, p: a.trem_pos, vag: a.vagao, val: a.retorno_val }))]
+    ...(CAMT.porTrem[t.id] || []).filter(a => a.retorno && (C(a.retorno_por).perfil === 'tec_planos' || blocoFim(t, a.trem_pos))).map(a => ({ tipo: 'cam', a, p: a.trem_pos, vag: a.vagao, val: a.retorno_val })),
+    ...((CAMT.reprov || {})[t.id] || []).map(a => ({ tipo: 'cam', a, rep: true, p: t.vagoes.findIndex(c => normVag(c) === normVag(a.vagao)) + 1, vag: a.vagao, val: 'reprovado' }))]
     .sort((a, b) => a.p - b.p || (a.tipo === 'cam') - (b.tipo === 'cam'));
 }
 const plaAVal = t => PDED.semVal ? [] : plaDoTrem(t).filter(x => !x.val);
@@ -2661,29 +2664,42 @@ function retDecHtml(t, p, r) {
     <button class="btn sm" data-act="ret-dec" data-id="${t.id}" data-p="${p}">🔒 Retido confirmado</button>
     <button class="btn sm" data-act="ret-segue" data-id="${t.id}" data-p="${p}">➜ Segue para outro local</button></div>`;
 }
+const REPROV = { ok: false, testado: false };
+function reprovSonda() {
+  if (REPROV.testado) return; REPROV.testado = true;
+  if (DEMO) { REPROV.ok = true; return; }
+  sb.rpc('cam_reprovar_retorno', { p_id: '00000000-0000-0000-0000-000000000000' }).then(({ error }) => {
+    REPROV.ok = !!error && !/PGRST202|could not find the function|does not exist/i.test((error.code || '') + ' ' + (error.message || '')); if (REPROV.ok) render(); }, () => { REPROV.testado = false; });
+}
 function valPlaHtml(t) {
+  reprovSonda();
   const todos = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)); if (!todos.length) return '';
   const papelRet = id => ({ tec_planos: 'Técnico de planos', especializado: 'Especializado', supervisor: 'Líder', programador: 'Programador' })[C(id).perfil] || 'Revisor';
   const nome = id => esc(C(id).nome.split(' ').slice(0, 2).join(' '));
   const linha = x => { const k = x.tipo === 'plano' ? 'p' + x.r.id : 'c' + x.a.id, ed = S.valPlaEd === k, local = x.tipo === 'plano' && typeof x.r.id !== 'number';
     const res = x.tipo === 'plano' ? `<span class="tag plano">📋 ${esc(x.r.plano)}</span> ${tagExec({ ok: x.r.realizado })}${x.r.obs ? ` <span class="small">💬 ${esc(x.r.obs)}</span>` : ''}${btnFotos({ fotos: fotosDe(x.r.foto_url) }, '📷 ver foto')}`
+      : x.rep ? `<span class="tag" style="color:var(--cam)">📷 ${esc(x.a.descricao)}</span>${x.a.reprovado_retorno ? ` <span class="small muted">retorno dado: ${esc(CAM_RET[x.a.reprovado_retorno]?.[0] || x.a.reprovado_retorno)}</span>` : ''}${x.a.reprovado_obs ? ` <span class="small">💬 ${esc(x.a.reprovado_obs)}</span>` : ''}`
       : `<span class="tag" style="color:var(--cam)">📷 ${esc(x.a.descricao)}</span> <span class="tag ${CAM_RET[x.a.retorno][1]}">${CAM_RET[x.a.retorno][0]}</span>${x.a.retorno_obs ? ` <span class="small">💬 ${esc(x.a.retorno_obs)}</span>` : ''}`;
-    const quem = x.tipo === 'plano' ? `${nome(x.r.por)} · ${quandoCurto(x.r.quando)}` : `${nome(x.a.retorno_por)}${x.a.retorno_em ? ' · ' + quandoCurto(x.a.retorno_em) : ''}`;
-    const antes = x.tipo === 'plano' ? (x.r.val_antes != null ? (x.r.val_antes ? 'Realizado' : 'Não realizado') : '') : x.a.retorno_antes ? CAM_RET[x.a.retorno_antes]?.[0] || x.a.retorno_antes : '';
-    const st = x.val ? `<span class="tag ${x.val === 'corrigido' ? 'info' : 'ok'}">${x.val === 'corrigido' ? '✏ Corrigido' : '✓ Validado'}</span>${antes ? ` <span class="small muted">antes: ${esc(antes)}</span>` : ''}` : '';
+    const quem = x.tipo === 'plano' ? `${nome(x.r.por)} · ${quandoCurto(x.r.quando)}` : x.rep ? `reprovado por ${nome(x.a.reprovado_por)}${x.a.retorno_val_em ? ' · ' + quandoCurto(x.a.retorno_val_em) : ''}` : `${nome(x.a.retorno_por)}${x.a.retorno_em ? ' · ' + quandoCurto(x.a.retorno_em) : ''}`;
+    const antes = x.rep ? '' : x.tipo === 'plano' ? (x.r.val_antes != null ? (x.r.val_antes ? 'Realizado' : 'Não realizado') : '') : x.a.retorno_antes ? CAM_RET[x.a.retorno_antes]?.[0] || x.a.retorno_antes : '';
+    const st = x.val === 'reprovado' ? `<span class="tag bad">⛔ Reprovado</span> <span class="small muted">${x.tipo === 'plano' ? 'fica Não realizado e volta como pendente na próxima passagem do vagão' : 'saiu deste trem e volta para a equipe na próxima passagem do vagão'}</span>`
+      : x.val ? `<span class="tag ${x.val === 'corrigido' ? 'info' : 'ok'}">${x.val === 'corrigido' ? '✏ Corrigido' : '✓ Validado'}</span>${antes ? ` <span class="small muted">antes: ${esc(antes)}</span>` : ''}` : '';
     const dt = x.tipo === 'plano' ? `data-tipo="plano" data-rid="${x.r.id}"` : `data-tipo="cam" data-rid="${x.a.id}"`;
     const opcoes = x.tipo === 'plano' ? [['1', '✓ Realizado'], ['0', '✗ Não realizado']].filter(([v]) => (v === '1') !== x.r.realizado) : Object.entries(CAM_RET).filter(([v]) => v !== x.a.retorno).map(([v, [lb]]) => [v, lb]);
+    const pr = S.valPlaRep === k, podeRep = REPROV.ok && !x.rep && x.val !== 'reprovado';
     const bts = local ? '<span class="small muted">aguardando o envio do técnico de planos</span>'
+      : x.rep ? ''
+      : pr ? `<span class="small"><b>Reprovar?</b> ${x.tipo === 'plano' ? 'O plano fica Não realizado e volta na próxima passagem do vagão.' : 'O apontamento sai deste trem e volta para a equipe na próxima passagem do vagão.'}</span><button class="btn sm nao" data-act="val-pla-rep-ok" ${dt}>⛔ Confirmar reprovação</button><button class="btn sm" data-act="val-pla-rep" data-v="">Cancelar</button>`
       : ed ? `<span class="small">Corrigir para:</span> ${opcoes.map(([v, lb]) => `<button class="btn sm" data-act="val-pla" ${dt} data-v="${v}">${lb}</button>`).join('')}<button class="btn sm" data-act="val-pla-ed" data-v="">Cancelar</button>`
-      : `${x.val ? '' : `<button class="btn sm ok" data-act="val-pla" ${dt} data-v="">✓ Validar</button>`}<button class="btn sm" data-act="val-pla-ed" data-v="${k}">✏ Corrigir</button>`;
+      : `${x.val ? '' : `<button class="btn sm ok" data-act="val-pla" ${dt} data-v="">✓ Validar</button>`}<button class="btn sm" data-act="val-pla-ed" data-v="${k}">✏ Corrigir</button>${podeRep ? `<button class="btn sm nao" data-act="val-pla-rep" data-v="${k}">⛔ Reprovar</button>` : ''}`;
     return `<div class="card ap ${x.val ? 'conferido' : ''}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
-      <div style="flex:1;min-width:220px"><b style="color:var(--title)">${x.p ? 'Pos. ' + posF(t, x.p) + ' · ' : ''}${esc(x.vag)}</b> ${st}<br>${res}<br><span class="small muted">${x.tipo === 'plano' ? 'Técnico de planos' : papelRet(x.a.retorno_por)} · ${quem}</span></div>
+      <div style="flex:1;min-width:220px"><b style="color:var(--title)">${x.p ? 'Pos. ' + posF(t, x.p) + ' · ' : ''}${esc(x.vag)}</b> ${st}<br>${res}<br><span class="small muted">${x.tipo === 'plano' ? 'Técnico de planos' : x.rep ? 'Retorno das câmeras' : papelRet(x.a.retorno_por)} · ${quem}</span></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${bts}</div></div></div>`; };
   const card = (l, tit, txt) => { if (!l.length) return ''; const f = l.filter(x => !x.val).length;
     return `<div class="card"><h2>${tit} <span class="dir">${l.length} item(ns) · ${f ? f + ' a validar' : 'tudo conferido'}</span></h2>
     <p class="small muted" style="margin:0 0 8px">${txt}</p><div class="vagoes">${l.map(linha).join('')}</div></div>`; };
-  return card(todos.filter(x => x.tipo === 'plano'), '📋 Técnico de planos especiais', 'Planos marcados pelo técnico de planos neste trem. Valide ou corrija: a correção troca o resultado (um plano corrigido para Não realizado volta como pendente para as equipes).')
-    + card(todos.filter(x => x.tipo === 'cam'), '📷 Retornos das câmeras', 'Retornos dados aos apontamentos do Portal de Câmeras (revisores e técnico de planos; o do revisor aparece quando a equipe finaliza o bloco). Valide ou corrija: a correção troca o retorno e guarda o anterior. O retorno que você mesmo dá já entra validado.');
+  return card(todos.filter(x => x.tipo === 'plano'), '📋 Técnico de planos especiais', 'Planos marcados pelo técnico de planos neste trem. Valide ou corrija: a correção troca o resultado (um plano corrigido para Não realizado volta como pendente para as equipes). ⛔ Reprovar: o plano fica Não realizado e volta como pendente na próxima passagem do vagão.')
+    + card(todos.filter(x => x.tipo === 'cam'), '📷 Retornos das câmeras', 'Retornos dados aos apontamentos do Portal de Câmeras (revisores e técnico de planos; o do revisor aparece quando a equipe finaliza o bloco). Valide ou corrija: a correção troca o retorno e guarda o anterior. O retorno que você mesmo dá já entra validado. ⛔ Reprovar: o apontamento sai deste trem e volta para a equipe na próxima passagem do vagão.');
 }
 function telaValidar(t) {
   if (!t) { S.valTrem = null; return espValidacao(); }
@@ -2805,7 +2821,7 @@ const quandoCurto = q => q ? dataBR(new Date(q)) + ' ' + horaDe(q) : '';
 // tipo do plano pelo nome da planilha (os dois planos de DDV ficam juntos); nome novo sem regra vira o próprio tipo
 const TIPOS_PLANO = [['Longarina', /long/i], ['DDV', /ddv/i], ['Amparo balanço', /ampar/i], ['Dual', /dual/i], ['Friso', /friso/i], ['Freio isolado', /freio/i]];
 const tipoPlano = nome => (TIPOS_PLANO.find(([, re]) => re.test(nome || '')) || [String(nome || '').trim()])[0];
-const valTagPla = (val, por, antes) => !val ? (PDED.semVal ? '' : ' <span class="tag neu">aguardando validação</span>') : ` <span class="tag ${val === 'corrigido' ? 'info' : 'ok'}">${val === 'corrigido' ? '✏ Corrigido' : '✓ Validado'}${por ? ' por ' + esc(C(por).nome.split(' ').slice(0, 2).join(' ')) : ''}</span>${antes ? ` <span class="small muted">antes: ${esc(antes)}</span>` : ''}`;
+const valTagPla = (val, por, antes) => !val ? (PDED.semVal ? '' : ' <span class="tag neu">aguardando validação</span>') : ` <span class="tag ${val === 'corrigido' ? 'info' : val === 'reprovado' ? 'bad' : 'ok'}">${val === 'corrigido' ? '✏ Corrigido' : val === 'reprovado' ? '⛔ Reprovado (volta na próxima passagem)' : '✓ Validado'}${por ? ' por ' + esc(C(por).nome.split(' ').slice(0, 2).join(' ')) : ''}</span>${antes ? ` <span class="small muted">antes: ${esc(antes)}</span>` : ''}`;
 const chaveDed = (vag, pl) => 'k' + [...(vag + '|' + pl)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36).replace('-', 'm');
 S.dedFotos = {}; S.dedObs = {}; S.dedFech = {};
 function linhaDed(it) {
@@ -2829,7 +2845,7 @@ function vistaPlanosDed() {
   carregarChegando();
   const feitoPend = S.dedSit !== 'todos', q = normCod(S.dedBusca || ''), tipoSel = S.dedTipo || 'todos';
   // feito = o técnico de planos marcou Realizado ou a equipe da revista já respondeu Realizado no trem
-  const feito = x => x.cam ? !!x.cam.retorno : !!(dedDe(x.vag, x.plano)?.realizado || x.ex?.ok);
+  const feito = x => x.cam ? !!x.cam.retorno : !!(dedFeito(x.vag, x.plano) || x.ex?.ok);
   const contTipo = {};
   const conta = x => { if ((feitoPend && feito(x)) || (q && !normCod(x.vag).includes(q))) return false;   // tudo menos o tipo (para contar os chips)
     const tp = x.cam ? 'Câmeras' : tipoPlano(x.plano); contTipo[tp] = (contTipo[tp] || 0) + 1; return tipoSel === 'todos' || tp === tipoSel; };
@@ -4058,9 +4074,9 @@ function progGeral() {
 // Tela cheia por cima do app, com relógio próprio: troca de indicador a cada N segundos com transição. Os dados vêm do
 // mesmo carregamento do app (DB.trens a cada 30 s e o histórico HIST); a recarga do app não reinicia a apresentação.
 // Fica ligado no aparelho (localStorage): depois de uma atualização do app, volta sozinho para a TV.
-const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão dos veículos']];
+const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão dos veículos'], ['freio', 'Freio isolado do mês'], ['retidos', 'VGs retidos']];
 const TVCFG = Object.assign({ on: false, seg: 15, telas: TV_TELAS.map(x => x[0]), som: true }, lsLer('rzto_tv', {}));
-if (!TVCFG.vistas?.includes('comb')) { if (!TVCFG.telas.includes('comb')) TVCFG.telas.push('comb'); TVCFG.vistas = TV_TELAS.map(x => x[0]); }   // tela nova entra ligada para quem já usava
+TV_TELAS.forEach(([k]) => { if (!(TVCFG.vistas || []).includes(k) && !TVCFG.telas.includes(k)) TVCFG.telas.push(k); }); TVCFG.vistas = TV_TELAS.map(x => x[0]);   // tela nova entra ligada para quem já usava
 const TV = { ativo: false, i: 0, pausa: false, timer: null, relogio: null, lock: null, histEm: 0, alertados: new Set(), bipEm: 0, audio: null };
 // v2.76: trem em revista há mais de META_MIN min (desde a entrega) vira alerta: tela vermelha na hora, faixa piscando nas outras e um bipe
 const tvAtrasados = () => atuais().filter(t => t.inicio && difMin(t.inicio, agora()) > META_MIN).sort((a, b) => difMin(b.inicio, agora()) - difMin(a.inicio, agora()));
@@ -4146,6 +4162,12 @@ function tvTela(k) {
         <div class="muted" style="margin-top:10px;font-size:16px">SALDO DO CARTÃO</div><div class="sal ${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${v.saldo ? saldoTxt(v.saldo) : '–'}</div>${saldoBaixo(v.saldo) ? '<span class="tag bad" style="font-size:16px">abaixo de R$ 1.000</span>' : ''}
         <div class="muted" style="font-size:15px;margin-top:8px">turno ${esc(q.turno)} · ${dataBR(deISO(q.data))}</div></div></div>`).join('')}</div>` : '<p style="font-size:26px" class="muted">Nenhum quadro do turno com combustível ou saldo nos últimos 20 dias.</p>'}`;
   }
+  if (k === 'freio' || k === 'retidos') {
+    // as abas de freio e retidos usam os filtros da tela (F/S); a TV usa sempre o mês atual, todas as linhas e turnos, sem mexer no que o usuário escolheu
+    const F0 = { ...F }, s0 = { freSer: S.freSer, freSt: S.freSt, retAno: S.retAno };
+    Object.assign(F, { per: 'mes:' + mes, turno: 'todos', linha: 'todas', prefixo: 'todos', rev: 'todos' }); Object.assign(S, { freSer: '', freSt: '', retAno: hoje.slice(0, 4) });
+    try { return k === 'freio' ? tvFreio(mes) : tvRetidos(mes); } finally { Object.assign(F, F0); Object.assign(S, s0); }
+  }
   if (k === 'agora') {
     const l = atuais().slice().sort((a, b) => a.turno.localeCompare(b.turno) || String(a.criadoEm).localeCompare(String(b.criadoEm))), val = DB.trens.filter(t => t.status === 'concluido' && t.validacao?.status === 'pendente').length;
     return `<h2>🚆 Trens em revista agora</h2><p class="tv-sub">${l.length} trem(ns) no pátio sendo revistado(s) · ${val} aguardando a validação técnica</p>
@@ -4187,6 +4209,24 @@ function tvTela(k) {
       <div class="tv-card">${lc.length ? hbars(lc, 'vagões') : '<p style="font-size:26px;color:var(--ok);font-weight:800">✓ Nenhum vagão sem inspeção no mês</p>'}</div>`;
   }
   return '';
+}
+function tvFreio(mes) {
+  const ev = freioEventos(), nomeM = MESES_L[+mes.slice(5) - 1] + '/' + mes.slice(0, 4);
+  const cab = `<h2>🛑 Freio isolado</h2><p class="tv-sub">${nomeM} · vagões com freio isolado e normalizados, todas as linhas e turnos</p>`;
+  if (ev === undefined) return cab + '<p style="font-size:26px" class="muted">Carregando os vagões de freio isolado…</p>';
+  const vd = a => new Set(a.map(e => normVag(e.c))).size, por = k => ev.filter(e => e.k === k), cls = { bad: 'ruim', ok: 'bom' };
+  const ult = ev.filter(e => /^iso/.test(e.k)).slice(0, 6);
+  return cab + `<div class="tv-grade" style="grid-template-columns:repeat(5,1fr)">${FRE.map(([kk, n, c]) => `<div class="tv-num ${cls[c] || ''}"><div class="r">${esc(n)}</div><div class="v">${fmt(vd(por(kk)))}</div><div class="d">vagões</div></div>`).join('')}</div>
+    ${ult.length ? `<div class="tv-card" style="margin-top:14px"><b style="font-size:20px">Últimos isolados</b><table class="tabela" style="font-size:19px;margin-top:6px"><tbody>${ult.map(e => `<tr><td><span class="tag ${FRE.find(x => x[0] === e.k)[2]}">${esc(FRE.find(x => x[0] === e.k)[1])}</span></td><td><b>${esc(e.c)}</b></td><td>${diaRot(e.t.dataISO)} · turno ${e.t.turno}</td><td>trem <b>${esc(e.t.prefixo)}</b> · ${esc(e.t.linha)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+function tvRetidos(mes) {
+  const D = dadosRetidos(), noMes = D.U.filter(x => x.mes === mes), pm = {}; noMes.forEach(x => pm[x.mot] = (pm[x.mot] || 0) + 1);
+  const lm = Object.entries(pm).sort((a, b) => b[1] - a[1]), ult = D.U.slice(-6).reverse(), mm = D.M.find(m => m.k === mes);
+  return `<h2>🚫 VGs retidos</h2><p class="tv-sub">${MESES_L[+mes.slice(5) - 1]}/${D.ano} · vagões retidos pela revista (ocorrência “Retenção de vagão”), todas as linhas e turnos</p>
+    <div class="tv-dupla"><div><div class="tv-grade">${[['No mês', fmt(noMes.length), mm?.taxa != null ? dec1(mm.taxa) + ' por 10 mil vagões' : ''], ['No ano', fmt(D.total), 'retidos em ' + D.ano]].map(([r, v, d]) => `<div class="tv-num"><div class="r">${r}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>
+      <div class="tv-card" style="margin-top:14px"><b style="display:block">Retidos mês a mês · ${D.ano}</b>${colunas(D.M.map(m => ({ rot: m.rot, v: m.n })), { cor: 'var(--bad)', alt: 170, larg: 34 })}</div></div>
+    <div class="tv-card">${lm.length ? `<b style="display:block">Motivos no mês</b>${hbars(lm, 'vagões')}` : '<p style="font-size:24px;color:var(--ok);font-weight:800">✓ Nenhum vagão retido no mês</p>'}
+      ${ult.length ? `<b style="display:block;margin-top:12px">Últimos retidos</b><table class="tabela" style="font-size:18px"><tbody>${ult.map(x => `<tr><td><b>${esc(x.vagao || '–')}</b></td><td>${diaRot(x.dataISO)} · ${esc(x.prefixo)}</td><td>${esc(x.mot)}</td></tr>`).join('')}</tbody></table>` : ''}</div></div>`;
 }
 addEventListener('resize', () => { if (TV.ativo) tvZoom(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && TV.ativo) tvAcordar(); });
@@ -6300,7 +6340,12 @@ async function carregarCamTec() {
     Object.values(out).flat().forEach(r => { const o = fila.filter(x => x.args.p_id === r.id).pop(); if (o) Object.assign(r, { retorno: o.args.p_retorno, retorno_obs: o.args.p_obs, status: 'retornado', retorno_val: DB.me.perfil === 'especializado' ? 'ok' : null }); });
     [...REJ, ...FILA].filter(o => o.fn === 'cam_validar_retorno').forEach(o => { const r = Object.values(out).flat().find(x => x.id === o.args.p_id); if (!r) return;   // validação ainda não enviada
       const nv = o.args.p_retorno; if (!nv || nv === r.retorno) r.retorno_val = 'ok'; else Object.assign(r, { retorno_val: 'corrigido', retorno_antes: r.retorno_antes || r.retorno, retorno: nv }); });
-    CAMT.porTrem = out; CAMT.em = Date.now();
+    const rep = {};   // v2.78: reprovados por este trem (SQL 64); sem a coluna, fica vazio
+    for (let i = 0; i < ids.length; i += 100) { try { const { data, error } = await sb.from('cam_apontamentos').select('id,vagao,descricao,foto,por,criado_em,reprovado_trem,reprovado_por,reprovado_retorno,reprovado_obs,retorno_val_em').in('reprovado_trem', ids.slice(i, i + 100)).order('id');
+      if (!error && data) data.forEach(r => (rep[r.reprovado_trem] ||= []).push(r)); } catch {} }
+    [...REJ, ...FILA].filter(o => o.fn === 'cam_reprovar_retorno').forEach(o => { for (const [tid, l] of Object.entries(out)) { const i = l.findIndex(x => x.id === o.args.p_id); if (i < 0) continue;
+      const [a] = l.splice(i, 1); (rep[tid] ||= []).push({ ...a, reprovado_trem: tid, reprovado_por: DB.me.id, reprovado_retorno: a.retorno, reprovado_obs: a.retorno_obs }); } });
+    CAMT.porTrem = out; CAMT.reprov = rep; CAMT.em = Date.now();
     camFotos(Object.values(out).flat());
   } catch (e) { CAMT.falhou = Date.now(); }
 }
@@ -7062,7 +7107,20 @@ document.addEventListener('click', async e => {
       enviar({ tabela: 'registros', acao: 'update', dados: { ret_decisao: r.retDec, ret_destino: dest || null, ret_por: limpar ? null : DB.me.id, ret_em: em }, filtro: [['trem_id', 'eq', t.id], ['posicao', 'eq', p]], desc: 'Vagão retido ' + t.vagoes[p - 1] });
       toast(limpar ? 'Decisão desfeita: escolha de novo' : segue ? t.vagoes[p - 1] + ' segue para ' + dest : t.vagoes[p - 1] + ': retenção confirmada'); break;
     }
-    case 'val-pla-ed': S.valPlaEd = v || null; break;
+    case 'val-pla-ed': S.valPlaEd = v || null; S.valPlaRep = null; break;
+    case 'val-pla-rep': S.valPlaRep = v || null; S.valPlaEd = null; break;
+    case 'val-pla-rep-ok': {
+      S.valPlaRep = null;
+      if (el.dataset.tipo === 'plano') { const id = +el.dataset.rid, r = PDED.lista.find(x => x.id === id); if (!r) return;
+        Object.assign(r, { val: 'reprovado', val_antes: r.val_antes ?? r.realizado, realizado: false, val_por: DB.me.id }); PDED.em++; dedGuardar();
+        enviar({ acao: 'rpc', fn: 'pded_reprovar', args: { p_id: id }, desc: 'Reprovação do plano · ' + r.vagao + ' · ' + r.plano });
+        toast('⛔ Reprovado: ' + r.vagao + ' · ' + r.plano + ' (volta na próxima passagem)'); break; }
+      const rid = el.dataset.rid; for (const [tid, l] of Object.entries(CAMT.porTrem)) { const i = l.findIndex(x => x.id === rid); if (i < 0) continue;
+        const [a] = l.splice(i, 1); ((CAMT.reprov ||= {})[tid] ||= []).push({ ...a, reprovado_trem: tid, reprovado_por: DB.me.id, reprovado_retorno: a.retorno, reprovado_obs: a.retorno_obs, retorno_val_em: new Date().toISOString() });
+        enviar({ acao: 'rpc', fn: 'cam_reprovar_retorno', args: { p_id: rid }, desc: 'Reprovação do retorno das câmeras · ' + a.vagao });
+        toast('⛔ Reprovado: ' + a.vagao + ' volta para a equipe na próxima passagem'); }
+      break;
+    }
     case 'val-pla': {
       S.valPlaEd = null;
       if (el.dataset.tipo === 'plano') { const id = +el.dataset.rid, r = PDED.lista.find(x => x.id === id); if (!r) return;
