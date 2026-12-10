@@ -216,7 +216,7 @@ label.campo textarea { min-height: 120px; font-family: ui-monospace, Menlo, mono
 .tv-prog i.anda { animation: tvbarra linear forwards; } .tv-pausa .tv-prog i { animation-play-state: paused; }
 @keyframes tvbarra { from { width: 0 } to { width: 100% } }
 .tv-corpo { flex: 1; overflow: hidden; padding: 18px 26px 10px; }
-.tv-slide { animation: tvent .7s ease both; height: 100%; display: flex; flex-direction: column; }
+.tv-slide { animation: tvent .7s ease both; display: flex; flex-direction: column; }
 @keyframes tvent { from { opacity: 0; transform: translateX(40px) } to { opacity: 1; transform: none } }
 .tv-slide > h2 { font-size: 30px; margin: 0 0 4px; color: var(--title); } .tv-slide > .tv-sub { color: var(--muted); font-size: 16px; margin: 0 0 16px; }
 .tv-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.78';
+const VERSAO = '2.79';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4114,7 +4114,12 @@ function tvSair() {
   const el = $('tv'); if (el) { el.hidden = true; el.innerHTML = ''; } TV.lock?.release?.().catch(() => {}); TV.lock = null;
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); render();
 }
-const tvZoom = () => { const c = $('tv-corpo'); if (c) c.style.zoom = Math.max(1, Math.min(2.4, innerWidth / 1150)).toFixed(2); };
+// v2.79: cada tela cabe inteira, sem rolagem: começa no zoom da largura e diminui até o conteúdo caber na altura e na largura
+const tvZoom = () => { const c = $('tv-corpo'), sl = c?.querySelector('.tv-slide'); if (!sl) return;
+  const cs = getComputedStyle(c), H = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), W = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  let z = Math.max(1, Math.min(2.4, innerWidth / 1150)); sl.style.minHeight = ''; sl.style.width = (W / z) + 'px'; sl.style.zoom = z;
+  for (let i = 0; i < 50 && z > .35 && (sl.scrollHeight * z > H + 1 || sl.scrollWidth > W / z + 1); i++) { z -= .03; sl.style.zoom = z; sl.style.width = (W / z) + 'px'; }
+  sl.style.minHeight = (H / z) + 'px'; };   // preenche a altura (o alerta vermelho ocupa a tela toda)
 async function tvAcordar() { try { if (TV.ativo && 'wakeLock' in navigator && !TV.lock) { TV.lock = await navigator.wakeLock.request('screen'); TV.lock.addEventListener?.('release', () => { TV.lock = null; }); } } catch {} }
 function tvRelogio() {
   if (!TV.ativo) return;
@@ -4126,6 +4131,7 @@ function tvRelogio() {
   TV.alertados = new Set([...TV.alertados].filter(id => atr.some(t => t.id === id)).concat(novos.map(t => t.id)));
   if (fx) { fx.hidden = !atr.length; fx.textContent = atr.length ? `⚠ ${atr.length === 1 ? 'Trem' : atr.length + ' trens'} há mais de ${META_MIN} min em revista: ` + atr.map(t => `${t.prefixo} (${dur(difMin(t.inicio, agora()))})`).join(' · ') : ''; }
   document.querySelectorAll('#tv [data-ini]').forEach(el => { el.textContent = dur(difMin(el.dataset.ini, agora())); });
+  if (fx && fx.offsetHeight !== TV.fxH) { TV.fxH = fx.offsetHeight; tvZoom(); }   // a faixa de alerta muda a altura livre: reajusta para caber
   if (novos.length || (atr.length && Date.now() - TV.bipEm > 10 * 60e3)) { TV.bipEm = Date.now(); tvBip(); if (novos.length || !TV.pausa) tvMostrar(0, 'alerta'); }   // bipe na hora e a cada 10 min enquanto durar
   else if (!atr.length && TV.k === 'alerta') tvMostrar(0);   // o trem terminou: sai do alerta
   tvSomEstado();
@@ -4137,7 +4143,7 @@ function tvMostrar(i, chave) {
   const l = tvTelas(); if (chave) { const j = l.findIndex(x => x[0] === chave); if (j >= 0) i = j; } TV.i = ((i % l.length) + l.length) % l.length;
   const [k, tit] = l[TV.i], c = $('tv-corpo'); if (!c) return; TV.k = k;
   let html; try { html = tvTela(k); } catch (e) { html = `<p class="muted">Não foi possível montar esta tela (${esc(e.message || e)}).</p>`; }
-  c.innerHTML = `<div class="tv-slide">${html}</div>`; $('tv-tit').textContent = tit;
+  c.innerHTML = `<div class="tv-slide">${html}</div>`; $('tv-tit').textContent = tit; tvZoom();
   $('tv-pontos').innerHTML = l.map((_, j) => `<i class="${j === TV.i ? 'on' : ''}"></i>`).join('');
   const b = $('tv-barra'); b.className = ''; void b.offsetWidth; b.style.animationDuration = TVCFG.seg + 's'; b.className = 'anda';
   clearTimeout(TV.timer); if (!TV.pausa) TV.timer = setTimeout(() => tvMostrar(TV.i + 1), TVCFG.seg * 1000);
@@ -4171,7 +4177,7 @@ function tvTela(k) {
   if (k === 'agora') {
     const l = atuais().slice().sort((a, b) => a.turno.localeCompare(b.turno) || String(a.criadoEm).localeCompare(String(b.criadoEm))), val = DB.trens.filter(t => t.status === 'concluido' && t.validacao?.status === 'pendente').length;
     return `<h2>🚆 Trens em revista agora</h2><p class="tv-sub">${l.length} trem(ns) no pátio sendo revistado(s) · ${val} aguardando a validação técnica</p>
-      <div class="tv-card" style="flex:1;overflow:hidden">${l.length ? l.slice(0, 7).map(t => { const n = inspecionados(t), p = t.vagoes.length ? Math.round(n / t.vagoes.length * 100) : 0, m = t.inicio ? difMin(t.inicio, agora()) : 0, atr = m > META_MIN;
+      <div class="tv-card" style="flex:1">${l.length ? l.slice(0, 7).map(t => { const n = inspecionados(t), p = t.vagoes.length ? Math.round(n / t.vagoes.length * 100) : 0, m = t.inicio ? difMin(t.inicio, agora()) : 0, atr = m > META_MIN;
         return `<div class="tv-trem"><div><b class="pref" style="${atr ? 'color:var(--bad)' : ''}">${esc(t.prefixo)}</b><br><span class="muted">${esc(t.linha)} · turno ${t.turno}</span></div><div><div class="tv-barra"><i style="width:${p}%;${atr ? 'background:var(--bad)' : ''}"></i></div><span class="muted">${n} de ${t.vagoes.length} vagões${t.inicio ? ' · desde ' + t.inicio + ' · ' + (atr ? '<b style="color:var(--bad)">⚠ ' + dur(m) + '</b>' : dur(m)) : ''} · líder ${esc((t.lider || '').split(' ')[0])}</span></div><div class="pct">${p}%</div></div>`; }).join('')
         : '<p class="tv-big" style="font-size:44px;color:var(--muted)">Nenhum trem em revista agora</p>'}</div>`;
   }
