@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.79';
+const VERSAO = '2.80';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4074,7 +4074,7 @@ function progGeral() {
 // Tela cheia por cima do app, com relógio próprio: troca de indicador a cada N segundos com transição. Os dados vêm do
 // mesmo carregamento do app (DB.trens a cada 30 s e o histórico HIST); a recarga do app não reinicia a apresentação.
 // Fica ligado no aparelho (localStorage): depois de uma atualização do app, volta sozinho para a TV.
-const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão dos veículos'], ['freio', 'Freio isolado do mês'], ['retidos', 'VGs retidos']];
+const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão dos veículos'], ['freio', 'Freio isolado do mês'], ['retidos', 'VGs retidos'], ['planos', 'Planos especiais']];
 const TVCFG = Object.assign({ on: false, seg: 15, telas: TV_TELAS.map(x => x[0]), som: true }, lsLer('rzto_tv', {}));
 TV_TELAS.forEach(([k]) => { if (!(TVCFG.vistas || []).includes(k) && !TVCFG.telas.includes(k)) TVCFG.telas.push(k); }); TVCFG.vistas = TV_TELAS.map(x => x[0]);   // tela nova entra ligada para quem já usava
 const TV = { ativo: false, i: 0, pausa: false, timer: null, relogio: null, lock: null, histEm: 0, alertados: new Set(), bipEm: 0, audio: null };
@@ -4168,11 +4168,11 @@ function tvTela(k) {
         <div class="muted" style="margin-top:10px;font-size:16px">SALDO DO CARTÃO</div><div class="sal ${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${v.saldo ? saldoTxt(v.saldo) : '–'}</div>${saldoBaixo(v.saldo) ? '<span class="tag bad" style="font-size:16px">abaixo de R$ 1.000</span>' : ''}
         <div class="muted" style="font-size:15px;margin-top:8px">turno ${esc(q.turno)} · ${dataBR(deISO(q.data))}</div></div></div>`).join('')}</div>` : '<p style="font-size:26px" class="muted">Nenhum quadro do turno com combustível ou saldo nos últimos 20 dias.</p>'}`;
   }
-  if (k === 'freio' || k === 'retidos') {
+  if (k === 'freio' || k === 'retidos' || k === 'planos') {
     // as abas de freio e retidos usam os filtros da tela (F/S); a TV usa sempre o mês atual, todas as linhas e turnos, sem mexer no que o usuário escolheu
     const F0 = { ...F }, s0 = { freSer: S.freSer, freSt: S.freSt, retAno: S.retAno };
     Object.assign(F, { per: 'mes:' + mes, turno: 'todos', linha: 'todas', prefixo: 'todos', rev: 'todos' }); Object.assign(S, { freSer: '', freSt: '', retAno: hoje.slice(0, 4) });
-    try { return k === 'freio' ? tvFreio(mes) : tvRetidos(mes); } finally { Object.assign(F, F0); Object.assign(S, s0); }
+    try { return k === 'freio' ? tvFreio(mes) : k === 'planos' ? tvPlanos(hoje) : tvRetidos(mes); } finally { Object.assign(F, F0); Object.assign(S, s0); }
   }
   if (k === 'agora') {
     const l = atuais().slice().sort((a, b) => a.turno.localeCompare(b.turno) || String(a.criadoEm).localeCompare(String(b.criadoEm))), val = DB.trens.filter(t => t.status === 'concluido' && t.validacao?.status === 'pendente').length;
@@ -4224,6 +4224,21 @@ function tvFreio(mes) {
   const ult = ev.filter(e => /^iso/.test(e.k)).slice(0, 6);
   return cab + `<div class="tv-grade" style="grid-template-columns:repeat(5,1fr)">${FRE.map(([kk, n, c]) => `<div class="tv-num ${cls[c] || ''}"><div class="r">${esc(n)}</div><div class="v">${fmt(vd(por(kk)))}</div><div class="d">vagões</div></div>`).join('')}</div>
     ${ult.length ? `<div class="tv-card" style="margin-top:14px"><b style="font-size:20px">Últimos isolados</b><table class="tabela" style="font-size:19px;margin-top:6px"><tbody>${ult.map(e => `<tr><td><span class="tag ${FRE.find(x => x[0] === e.k)[2]}">${esc(FRE.find(x => x[0] === e.k)[1])}</span></td><td><b>${esc(e.c)}</b></td><td>${diaRot(e.t.dataISO)} · turno ${e.t.turno}</td><td>trem <b>${esc(e.t.prefixo)}</b> · ${esc(e.t.linha)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+// v2.80: andamento dos planos especiais (mesma conta da aba Aderência) e o que o técnico de planos marcou hoje
+function tvPlanos(hoje) {
+  const ext = HIST.planos?.rows, pl = planosAderencia(), tot = pl.reduce((a, p) => ({ r: a.r + p.realizados, f: a.f + p.faltam, c: a.c + (p.chegando || 0), atr: a.atr + (p.ritmo && p.ritmo.st !== 'ok' ? 1 : 0) }), { r: 0, f: 0, c: 0, atr: 0 });
+  const hojeM = PDED.lista.filter(r => String(r.quando || '').slice(0, 10) === hoje || isoData(new Date(r.quando)) === hoje), feitosH = hojeM.filter(r => r.realizado).length;
+  const quando = ext?.length && HIST.planos.carga?.quando ? dataBR(new Date(HIST.planos.carga.quando)) + ' às ' + horaDe(HIST.planos.carga.quando) : PEND.quando ? dataBR(new Date(PEND.quando)) : '';
+  const cab = `<h2>📋 Planos especiais</h2><p class="tv-sub">${quando ? 'planilha atualizada em ' + quando : 'planilha ainda não carregada'} · realizados e pendentes por plano</p>`;
+  if (!pl.length) return cab + '<p style="font-size:26px" class="muted">Sem planos especiais na planilha.</p>';
+  const num = (r, v, d = '', cls = '') => `<div class="tv-num ${cls}"><div class="r">${r}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  return cab + `<div class="tv-grade" style="grid-template-columns:repeat(4,1fr)">${num('Concluído', pct1(tot.r, tot.r + tot.f) + '%', fmt(tot.r) + ' de ' + fmt(tot.r + tot.f) + ' vagões')}${num('Faltam', fmt(tot.f), tot.c ? fmt(tot.c) + ' chegando nos próximos trens' : 'vagões')}
+    ${num('Marcados hoje', fmt(hojeM.length), feitosH + ' realizado(s) · ' + (hojeM.length - feitosH) + ' não', feitosH ? 'bom' : '')}${num('Planos atrasados', fmt(tot.atr), 'de ' + pl.length + ' plano(s) no ritmo previsto', tot.atr ? 'ruim' : 'bom')}</div>
+    <div class="tv-card" style="margin-top:14px">${pl.slice(0, 8).map(p => { const t = p.realizados + p.faltam, v = t ? p.realizados / t * 100 : 0, atr = p.ritmo && p.ritmo.st !== 'ok';
+      return `<div class="tv-trem" style="grid-template-columns:260px 1fr 150px;padding:8px 0"><div><b style="font-size:21px;color:var(--title)">${esc(p.titulo)}</b><br><span class="muted">${fmt(p.realizados)} de ${fmt(t)} · faltam ${fmt(p.faltam)}</span></div>
+        <div class="tv-barra"><i style="width:${v.toFixed(1)}%;${atr ? 'background:var(--bad)' : v >= 100 ? 'background:var(--ok)' : ''}"></i></div><div class="pct" style="font-size:26px">${pct1(p.realizados, t)}%${p.ritmo ? `<br><span class="tag ${atr ? 'bad' : 'ok'}" style="font-size:13px">${atr ? '⚠ atrasado' : p.faltam ? '✓ em dia' : '✓ concluído'}</span>` : ''}</div></div>`; }).join('')}
+      ${pl.length > 8 ? `<p class="muted" style="margin:6px 0 0">e mais ${pl.length - 8} plano(s)</p>` : ''}</div>`;
 }
 function tvRetidos(mes) {
   const D = dadosRetidos(), noMes = D.U.filter(x => x.mes === mes), pm = {}; noMes.forEach(x => pm[x.mot] = (pm[x.mot] || 0) + 1);
@@ -5787,7 +5802,7 @@ const vagFmt = s => { const n = vagNum(s), l = String(s || '').toUpperCase().rep
   return n.length === 7 && l.length === 3 ? `${l} ${n.slice(0, 6)}-${n.slice(6)}` : String(s || '').trim().toUpperCase(); };
 const quandoCam = ts => ts ? dataBR(new Date(ts)) + '/' + String(new Date(ts).getFullYear()).slice(2) + ' ' + horaDe(ts) : '–';
 const CAM = { lista: [], em: 0, marca: '', completaEm: 0, carregando: false, erro: '', de: isoData(new Date(Date.now() - 29 * 864e5)), ate: isoData(new Date()),
-  f: { st: '', vag: '', por: '', ret: '', turno: '', turma: '' }, ver: 30, urls: {}, form: { vagao: '', desc: '', prefixo: '', posicao: '', nota: '', foto: null }, edit: null, salvando: false };
+  f: { st: '', vag: '', por: '', ret: '', turno: '', turma: '', pref: '' }, ver: 30, urls: {}, form: { vagao: '', desc: '', prefixo: '', posicao: '', nota: '', foto: null }, edit: null, salvando: false };
 const camCampos = 'id,criado_em,por,turno,turma,vagao,vag_num,descricao,foto,prefixo,posicao,nota_sap,status,editado_em,editado_por,enviado_em,trem_id,trem_pos,trem_prefixo,trem_pos_ficha,retorno,retorno_obs,retorno_em,retorno_por,concluido_em,atualizado_em';
 const camErro = e => /cam_apontamentos|does not exist|schema cache|42P01/i.test(e?.message || '') ? 'O Portal de Câmeras ainda não está no banco: rode o 21-portal-cameras.sql no Supabase.' : (e?.message || String(e));
 // período inteiro a cada 10 min (ou quando muda o período); no meio, só o que mudou desde a última vez (carimbo)
@@ -5856,8 +5871,10 @@ function camCartao(a) {
 const camRestrito = () => DB.me?.perfil === 'camera';
 const camDaTurma = a => !camRestrito() || a.por === DB.me.id || (DB.me.turma != null && String(a.turma) === String(DB.me.turma));
 const camBase = () => CAM.lista.filter(camDaTurma);
+// v2.80: prefixo do trem em que o apontamento entrou; sem trem, o prefixo informado pelo assistente
+const camPref = a => String(a.trem_prefixo || a.prefixo || '').trim().toUpperCase();
 const camFiltros = (l, f = CAM.f) => l.filter(a => camDaTurma(a) && (!f.st || camStatus(a) === f.st) && (!f.vag || a.vag_num.includes(vagNum(f.vag)) || (!vagNum(f.vag) && semAcento(a.vagao).includes(semAcento(f.vag))))
-  && (!f.por || a.por === f.por) && (!f.turno || a.turno === f.turno) && (!f.turma || String(a.turma) === f.turma) && (!f.ret || (f.ret === 'sem' ? !a.retorno : a.retorno === f.ret)));
+  && (!f.pref || camPref(a) === f.pref) && (!f.por || a.por === f.por) && (!f.turno || a.turno === f.turno) && (!f.turma || String(a.turma) === f.turma) && (!f.ret || (f.ret === 'sem' ? !a.retorno : a.retorno === f.ret)));
 const camPeriodo = () => `<label class="campo">De<input type="date" data-cam="de" value="${esc(CAM.de)}"></label><label class="campo">Até<input type="date" data-cam="ate" value="${esc(CAM.ate)}"></label>`;
 const camAviso = () => CAM.erro ? `<div class="card"><div class="alerta" style="margin:0"><span>⚠ ${esc(CAM.erro)}</span></div></div>` : '';
 function camLista(l, vazio) {
@@ -5944,7 +5961,7 @@ function camHist() {
   const f = CAM.f, l = camFiltros(CAM.lista), sel = (k, rot, ops) => `<label class="campo">${rot}<select data-cam="${k}"><option value="">Todos</option>${ops.map(([v, t]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
   return camAviso() + `<div class="card"><h2>${S.papel === 'camsup' ? 'Ocorrências da equipe' : 'Histórico do Portal de Câmeras'} <span class="dir">${camRestrito() ? (DB.me.turma ? 'Turma ' + DB.me.turma + ' · ' : 'seus apontamentos · ') : ''}${l.length} de ${camBase().length} no período</span></h2>
     <div class="cam-busca larga">${camPeriodo()}<label class="campo">Vagão<input data-cam="vag" value="${esc(f.vag)}" placeholder="número" inputmode="search" autocomplete="off"></label>
-      ${sel('por', 'Assistente', camEquipe().map(x => [x.id, x.nome]))}${sel('st', 'Status', Object.entries(CAM_ST).map(([k, v]) => [k, v[0]]))}
+      ${sel('pref', 'Prefixo', [...new Set(camBase().map(camPref).filter(Boolean))].sort().map(p => [p, p]))}${sel('por', 'Assistente', camEquipe().map(x => [x.id, x.nome]))}${sel('st', 'Status', Object.entries(CAM_ST).map(([k, v]) => [k, v[0]]))}
       ${sel('ret', 'Resultado do revisor', [...Object.entries(CAM_RET).map(([k, v]) => [k, v[0].replace(/^\S+ /, '')]), ['sem', 'Sem retorno']])}${camRestrito() ? '' : sel('turma', 'Turma', TURMAS.map(t => [String(t), 'Turma ' + t]))}${sel('turno', 'Turno ZTO', 'ABCD'.split('').map(t => [t, t]))}
       <span class="bts"><button class="btn" data-act="cam-buscar">↻ Atualizar</button>${Object.values(f).some(Boolean) ? '<button class="btn" data-act="cam-limpar">✕ Limpar</button>' : ''}<button class="btn" data-act="cam-csv" ${l.length ? '' : 'disabled'}>⬇ Planilha</button></span></div>
   </div><div class="card">${camLista(l, 'Nenhuma ocorrência com esse filtro.')}</div>`;
@@ -7177,7 +7194,7 @@ document.addEventListener('click', async e => {
     case 'cam-cancelar': CAM.edit = null; CAM.form = { vagao: '', desc: '', prefixo: '', posicao: '', nota: '', foto: null }; break;
     case 'cam-st': CAM.f.st = v; CAM.ver = 30; break;
     case 'cam-mais': CAM.ver += 30; break;
-    case 'cam-limpar': CAM.f = { st: '', vag: '', por: '', ret: '', turno: '', turma: '' }; CAM.ver = 30; break;
+    case 'cam-limpar': CAM.f = { st: '', vag: '', por: '', ret: '', turno: '', turma: '', pref: '' }; CAM.ver = 30; break;
     case 'alc-salvar': {
       if (!precisaNuvem() || !alcFormOk() || ALC.salvando) return;
       const f = ALC.form; ALC.salvando = true; render();
