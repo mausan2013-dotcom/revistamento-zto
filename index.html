@@ -726,7 +726,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.70';
+const VERSAO = '2.71';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2536,7 +2536,9 @@ function plaDoTrem(t) {
   const m = new Map(); PDED.lista.filter(r => r.trem_id === t.id).sort((a, b) => String(a.quando).localeCompare(String(b.quando))).forEach(r => m.set(r.vagao + '|' + r.plano, r));
   const pos = c => t.vagoes.indexOf(c) + 1;
   return [...[...m.values()].map(r => ({ tipo: 'plano', r, p: pos(r.vagao), vag: r.vagao, val: r.val })),
-    ...(CAMT.porTrem[t.id] || []).filter(a => a.retorno && C(a.retorno_por).perfil === 'tec_planos').map(a => ({ tipo: 'cam', a, p: a.trem_pos, vag: a.vagao, val: a.retorno_val }))]
+    // v2.71: o retorno das câmeras de QUALQUER um (revisor, líder, técnico de planos) passa pela validação; o do revisor
+    // entra quando a equipe finaliza o bloco, como os apontamentos dela; o do técnico de planos entra na hora
+    ...(CAMT.porTrem[t.id] || []).filter(a => a.retorno && (C(a.retorno_por).perfil === 'tec_planos' || blocoFim(t, a.trem_pos))).map(a => ({ tipo: 'cam', a, p: a.trem_pos, vag: a.vagao, val: a.retorno_val }))]
     .sort((a, b) => a.p - b.p || (a.tipo === 'cam') - (b.tipo === 'cam'));
 }
 const plaAVal = t => PDED.semVal ? [] : plaDoTrem(t).filter(x => !x.val);
@@ -2585,7 +2587,8 @@ function retDecHtml(t, p, r) {
     <button class="btn sm" data-act="ret-segue" data-id="${t.id}" data-p="${p}">➜ Segue para outro local</button></div>`;
 }
 function valPlaHtml(t) {
-  const l = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)); if (!l.length) return '';
+  const todos = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)); if (!todos.length) return '';
+  const papelRet = id => ({ tec_planos: 'Técnico de planos', especializado: 'Especializado', supervisor: 'Líder', programador: 'Programador' })[C(id).perfil] || 'Revisor';
   const nome = id => esc(C(id).nome.split(' ').slice(0, 2).join(' '));
   const linha = x => { const k = x.tipo === 'plano' ? 'p' + x.r.id : 'c' + x.a.id, ed = S.valPlaEd === k, local = x.tipo === 'plano' && typeof x.r.id !== 'number';
     const res = x.tipo === 'plano' ? `<span class="tag plano">📋 ${esc(x.r.plano)}</span> ${tagExec({ ok: x.r.realizado })}${x.r.obs ? ` <span class="small">💬 ${esc(x.r.obs)}</span>` : ''}${btnFotos({ fotos: fotosDe(x.r.foto_url) }, '📷 ver foto')}`
@@ -2599,12 +2602,13 @@ function valPlaHtml(t) {
       : ed ? `<span class="small">Corrigir para:</span> ${opcoes.map(([v, lb]) => `<button class="btn sm" data-act="val-pla" ${dt} data-v="${v}">${lb}</button>`).join('')}<button class="btn sm" data-act="val-pla-ed" data-v="">Cancelar</button>`
       : `${x.val ? '' : `<button class="btn sm ok" data-act="val-pla" ${dt} data-v="">✓ Validar</button>`}<button class="btn sm" data-act="val-pla-ed" data-v="${k}">✏ Corrigir</button>`;
     return `<div class="card ap ${x.val ? 'conferido' : ''}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
-      <div style="flex:1;min-width:220px"><b style="color:var(--title)">${x.p ? 'Pos. ' + posF(t, x.p) + ' · ' : ''}${esc(x.vag)}</b> ${st}<br>${res}<br><span class="small muted">Técnico de planos · ${quem}</span></div>
+      <div style="flex:1;min-width:220px"><b style="color:var(--title)">${x.p ? 'Pos. ' + posF(t, x.p) + ' · ' : ''}${esc(x.vag)}</b> ${st}<br>${res}<br><span class="small muted">${x.tipo === 'plano' ? 'Técnico de planos' : papelRet(x.a.retorno_por)} · ${quem}</span></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${bts}</div></div></div>`; };
-  const f = l.filter(x => !x.val).length;
-  return `<div class="card"><h2>📋 Técnico de planos especiais <span class="dir">${l.length} item(ns) · ${f ? f + ' a validar' : 'tudo conferido'}</span></h2>
-    <p class="small muted" style="margin:0 0 8px">Planos marcados e retornos das câmeras dados pelo técnico de planos neste trem. Valide ou corrija: a correção troca o resultado (um plano corrigido para Não realizado volta como pendente para as equipes).</p>
-    <div class="vagoes">${l.map(linha).join('')}</div></div>`;
+  const card = (l, tit, txt) => { if (!l.length) return ''; const f = l.filter(x => !x.val).length;
+    return `<div class="card"><h2>${tit} <span class="dir">${l.length} item(ns) · ${f ? f + ' a validar' : 'tudo conferido'}</span></h2>
+    <p class="small muted" style="margin:0 0 8px">${txt}</p><div class="vagoes">${l.map(linha).join('')}</div></div>`; };
+  return card(todos.filter(x => x.tipo === 'plano'), '📋 Técnico de planos especiais', 'Planos marcados pelo técnico de planos neste trem. Valide ou corrija: a correção troca o resultado (um plano corrigido para Não realizado volta como pendente para as equipes).')
+    + card(todos.filter(x => x.tipo === 'cam'), '📷 Retornos das câmeras', 'Retornos dados aos apontamentos do Portal de Câmeras (revisores e técnico de planos; o do revisor aparece quando a equipe finaliza o bloco). Valide ou corrija: a correção troca o retorno e guarda o anterior. O retorno que você mesmo dá já entra validado.');
 }
 function telaValidar(t) {
   if (!t) { S.valTrem = null; return espValidacao(); }
@@ -6078,7 +6082,7 @@ async function carregarCamTec() {
       rows.forEach(r => (out[r.trem_id] ||= []).push(r));
     }
     const fila = [...REJ, ...FILA].filter(o => o.fn === 'cam_retorno');           // retorno ainda não enviado: vale o do aparelho
-    Object.values(out).flat().forEach(r => { const o = fila.filter(x => x.args.p_id === r.id).pop(); if (o) Object.assign(r, { retorno: o.args.p_retorno, retorno_obs: o.args.p_obs, status: 'retornado', retorno_val: null }); });
+    Object.values(out).flat().forEach(r => { const o = fila.filter(x => x.args.p_id === r.id).pop(); if (o) Object.assign(r, { retorno: o.args.p_retorno, retorno_obs: o.args.p_obs, status: 'retornado', retorno_val: DB.me.perfil === 'especializado' ? 'ok' : null }); });
     [...REJ, ...FILA].filter(o => o.fn === 'cam_validar_retorno').forEach(o => { const r = Object.values(out).flat().find(x => x.id === o.args.p_id); if (!r) return;   // validação ainda não enviada
       const nv = o.args.p_retorno; if (!nv || nv === r.retorno) r.retorno_val = 'ok'; else Object.assign(r, { retorno_val: 'corrigido', retorno_antes: r.retorno_antes || r.retorno, retorno: nv }); });
     CAMT.porTrem = out; CAMT.em = Date.now();
@@ -6917,7 +6921,7 @@ document.addEventListener('click', async e => {
       const id = el.dataset.id, a = Object.values(CAMT.porTrem).flat().find(x => x.id === id); if (!a) return;
       const obs = ($('cam-obs-' + id)?.value ?? a.retorno_obs ?? '').trim();
       if (v === 'nao_localizado' && obs.length < 5) { toast('Explique o motivo na observação (ex.: vagão carregado, sem acesso, fora do trem)'); $('cam-obs-' + id)?.focus(); return; }
-      Object.assign(a, { retorno: v, retorno_obs: obs || null, status: 'retornado', retorno_em: new Date().toISOString(), retorno_por: DB.me.id });
+      Object.assign(a, { retorno: v, retorno_obs: obs || null, status: 'retornado', retorno_em: new Date().toISOString(), retorno_por: DB.me.id, retorno_val: DB.me.perfil === 'especializado' ? 'ok' : null, retorno_antes: null });
       enviar({ acao: 'rpc', fn: 'cam_retorno', args: { p_id: id, p_retorno: v, p_obs: obs || null }, desc: 'Retorno ao Portal de Câmeras · ' + a.vagao });
       toast('Retorno enviado ao Portal de Câmeras: ' + CAM_RET[v][0]); render(); if (S.modal?.tipo === 'fechar') renderModal(); return;
     }
