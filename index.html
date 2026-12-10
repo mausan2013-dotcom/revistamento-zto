@@ -726,7 +726,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.69';
+const VERSAO = '2.70';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -992,23 +992,40 @@ async function carregarPendentes(forcar) {
 // a última marcação vale. "Realizado" tira o plano do aviso das equipes da revista (planosPend), "Não realizado" não.
 // No aparelho fica só uma cópia curta (7 dias, sem observação): o localStorage é o mesmo da fila de envio e não pode encher.
 // Primeira leitura: 90 dias; depois só as marcações novas (id maior), e a lista inteira de novo a cada 6 h.
-const PDED = { lista: lsLer('rzto_pded', {}).lista || [], em: 0, cheioEm: 0, maxId: 0, sql: true };
+const PDED = { lista: lsLer('rzto_pded', {}).lista || [], em: 0, cheioEm: 0, maxId: 0, maxAt: '', sql: true };
 const DED_DIAS = 90;
 const dedGuardar = () => { const d7 = new Date(Date.now() - 7 * 864e5).toISOString();
-  lsGravar('rzto_pded', { lista: PDED.lista.filter(r => String(r.quando) > d7).map(({ vagao, plano, realizado, quando, por }) => ({ vagao, plano, realizado, quando, por })) }); };
+  lsGravar('rzto_pded', { lista: PDED.lista.filter(r => String(r.quando) > d7).map(({ id, vagao, plano, realizado, obs, trem_id, quando, por, val, val_por, val_antes }) => ({ id, vagao, plano, realizado, obs, trem_id, quando, por, val, val_por, val_antes })) }); };
+// v2.70: validação do especializado ainda na fila do aparelho vale por cima do que veio do banco
+function dedAplicarFila(rows) {
+  [...REJ, ...FILA].filter(o => o.fn === 'pded_validar').forEach(o => { const r = rows.find(x => x.id === o.args.p_id); if (!r) return;
+    const nv = o.args.p_realizado; if (nv == null || nv === r.realizado) Object.assign(r, { val: 'ok', val_por: o.por || r.val_por });
+    else Object.assign(r, { val: 'corrigido', val_antes: r.val_antes ?? r.realizado, realizado: nv, val_por: o.por || r.val_por }); });
+}
 async function carregarDedicados(forcar) {
-  if (DEMO || OFFLINE || ehCam() || (!forcar && Date.now() - PDED.em < 5 * 60e3)) return;
+  if (DEMO || OFFLINE || ehCam() || (!forcar && Date.now() - PDED.em < (ehPla() || DB.me?.perfil === 'especializado' ? 60e3 : 5 * 60e3))) return;
   try {
     const cheio = forcar || !PDED.maxId || Date.now() - PDED.cheioEm > 6 * 3600e3;
     const desde = new Date(Date.now() - DED_DIAS * 864e5).toISOString();
     // sem o SQL 60 (coluna foto_url), lê sem a foto em vez de travar a tela
-    const ler = cols => tudo(() => { const q = sb.from('planos_dedicados').select(cols); return (cheio ? q.gte('quando', desde) : q.gt('id', PDED.maxId)).order('id'); });
-    const novos = await ler('id,vagao,plano,realizado,obs,trem_id,quando,por' + (PDED.semFoto ? '' : ',foto_url')).catch(e => {
-      if (PDED.semFoto || !/foto_url/i.test(String(e?.message || ''))) throw e; PDED.semFoto = true; return ler('id,vagao,plano,realizado,obs,trem_id,quando,por'); });
-    const base = cheio ? [] : PDED.lista.filter(r => typeof r.id === 'number'), rows = base.concat(novos);
+    // v2.70 (SQL 62): também relê as marcações alteradas (validação do especializado) pelo atualizado_em
+    const desdeAt = PDED.maxAt ? new Date(Date.parse(PDED.maxAt) - 120e3).toISOString() : '';
+    const ler1 = (cols, f) => tudo(() => f(sb.from('planos_dedicados').select(cols)).order('id'));
+    const ler = async cols => cheio ? ler1(cols, q => q.gte('quando', desde))
+      : (await Promise.all([ler1(cols, q => q.gt('id', PDED.maxId)), ...(!PDED.semVal && desdeAt ? [ler1(cols, q => q.gt('atualizado_em', desdeAt))] : [])])).flat();
+    const semColuna = e => e?.code === '42703' || /could not find .* column|column .* does not exist/i.test(String(e?.message || ''));
+    const COLS = 'id,vagao,plano,realizado,obs,trem_id,quando,por';
+    const novos = await ler(COLS + (PDED.semFoto ? '' : ',foto_url') + (PDED.semVal ? '' : ',val,val_por,val_em,val_antes,atualizado_em')).catch(e => {
+      const m = String(e?.message || '');
+      if (!PDED.semVal && semColuna(e) && /val|atualizado_em/i.test(m)) { PDED.semVal = true; return ler(COLS + (PDED.semFoto ? '' : ',foto_url')); }
+      if (PDED.semFoto || !/foto_url/i.test(m)) throw e; PDED.semFoto = true; return ler(COLS); });
+    const porId = new Map((cheio ? [] : PDED.lista.filter(r => typeof r.id === 'number')).map(r => [r.id, r]));
+    novos.forEach(r => porId.set(r.id, r));
+    const rows = [...porId.values()].sort((a, b) => a.id - b.id);
+    dedAplicarFila(rows);
     // marcação ainda na fila do aparelho (sem sinal) continua valendo
     FILA.filter(o => o.tabela === 'planos_dedicados' && o.acao === 'insert').forEach(o => rows.push({ ...o.dados, id: 'f' + o.quando }));
-    Object.assign(PDED, { lista: rows, em: Date.now(), sql: true, maxId: Math.max(PDED.maxId, ...novos.map(r => r.id)), ...(cheio ? { cheioEm: Date.now() } : {}) });
+    Object.assign(PDED, { lista: rows, em: Date.now(), sql: true, maxId: Math.max(PDED.maxId, ...novos.map(r => r.id)), maxAt: novos.reduce((m, r) => r.atualizado_em && r.atualizado_em > m ? r.atualizado_em : m, PDED.maxAt), ...(cheio ? { cheioEm: Date.now() } : {}) });
     if (cheio || novos.length) dedGuardar();
   } catch (e) { if (/relation|does not exist|schema cache|PGRST205/i.test(String(e?.message || '') + (e?.code || ''))) Object.assign(PDED, { lista: [], sql: false, em: Date.now() }); }
 }
@@ -2513,8 +2530,18 @@ function resultadosBuscaVal(fila) {
 // trem em revista: só os vagões dos blocos que a equipe já marcou como finalizados ("Encerrar minha parte")
 const blocoFim = (t, p) => t.status !== 'andamento' || t.dist.some(x => p >= x.ini && p <= x.fim && x.termino);
 const apsVal = t => apontamentos(t).filter(x => blocoFim(t, x.p));
+// v2.70 (SQL 62): o que o técnico de planos marcou no trem (última marcação de cada vagão + plano) e os retornos
+// que ele deu às câmeras passam pela validação do especializado do turno do trem, como os apontamentos das equipes
+function plaDoTrem(t) {
+  const m = new Map(); PDED.lista.filter(r => r.trem_id === t.id).sort((a, b) => String(a.quando).localeCompare(String(b.quando))).forEach(r => m.set(r.vagao + '|' + r.plano, r));
+  const pos = c => t.vagoes.indexOf(c) + 1;
+  return [...[...m.values()].map(r => ({ tipo: 'plano', r, p: pos(r.vagao), vag: r.vagao, val: r.val })),
+    ...(CAMT.porTrem[t.id] || []).filter(a => a.retorno && C(a.retorno_por).perfil === 'tec_planos').map(a => ({ tipo: 'cam', a, p: a.trem_pos, vag: a.vagao, val: a.retorno_val }))]
+    .sort((a, b) => a.p - b.p || (a.tipo === 'cam') - (b.tipo === 'cam'));
+}
+const plaAVal = t => PDED.semVal ? [] : plaDoTrem(t).filter(x => !x.val);
 const blocosAbertos = t => t.status === 'andamento' ? t.dist.filter(x => !x.termino) : [];
-const aConferir = t => apsVal(t).filter(x => x.r && !x.r.val).length;
+const aConferir = t => apsVal(t).filter(x => x.r && !x.r.val).length + plaAVal(t).length;
 const naFilaVal = t => t.status === 'concluido' ? t.validacao?.status === 'pendente' : t.status === 'andamento' && (aConferir(t) > 0 || (t.validacao?.status === 'pendente' && apsVal(t).length > 0));
 const filaValidacao = () => DB.trens.filter(t => naFilaVal(t) && (S.espFiltro === 'todos' || doMeuTurnoV(t.turno)));
 const filtroTurnoV = () => `<div class="chips"><button class="chip ${S.espFiltro === 'turno' ? 'on' : ''}" data-act="esp-filtro" data-v="turno">${meusTurnosV().length > 1 ? 'Meus turnos' : 'Meu turno'} (${rotMeusTurnos()})</button><button class="chip ${S.espFiltro === 'todos' ? 'on' : ''}" data-act="esp-filtro" data-v="todos">Todos os turnos</button></div>${minhasCob().map(c => `<p class="nota" style="margin:0 0 10px">🔁 Você está cobrindo a validação do <b>turno ${c.turno}</b> (${esc(liderDe(c.turno))}) desde ${fmtDiaISO(c.de)}${c.ate ? ' até ' + fmtDiaISO(c.ate) : ', sem data para terminar'}${c.motivo ? ' · ' + esc(c.motivo) : ''}. A fila, os planos especiais e as câmeras desse turno estão com você.</p>`).join('')}`;
@@ -2557,15 +2584,38 @@ function retDecHtml(t, p, r) {
     <button class="btn sm" data-act="ret-dec" data-id="${t.id}" data-p="${p}">🔒 Retido confirmado</button>
     <button class="btn sm" data-act="ret-segue" data-id="${t.id}" data-p="${p}">➜ Segue para outro local</button></div>`;
 }
+function valPlaHtml(t) {
+  const l = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)); if (!l.length) return '';
+  const nome = id => esc(C(id).nome.split(' ').slice(0, 2).join(' '));
+  const linha = x => { const k = x.tipo === 'plano' ? 'p' + x.r.id : 'c' + x.a.id, ed = S.valPlaEd === k, local = x.tipo === 'plano' && typeof x.r.id !== 'number';
+    const res = x.tipo === 'plano' ? `<span class="tag plano">📋 ${esc(x.r.plano)}</span> ${tagExec({ ok: x.r.realizado })}${x.r.obs ? ` <span class="small">💬 ${esc(x.r.obs)}</span>` : ''}${btnFotos({ fotos: fotosDe(x.r.foto_url) }, '📷 ver foto')}`
+      : `<span class="tag" style="color:var(--cam)">📷 ${esc(x.a.descricao)}</span> <span class="tag ${CAM_RET[x.a.retorno][1]}">${CAM_RET[x.a.retorno][0]}</span>${x.a.retorno_obs ? ` <span class="small">💬 ${esc(x.a.retorno_obs)}</span>` : ''}`;
+    const quem = x.tipo === 'plano' ? `${nome(x.r.por)} · ${quandoCurto(x.r.quando)}` : `${nome(x.a.retorno_por)}${x.a.retorno_em ? ' · ' + quandoCurto(x.a.retorno_em) : ''}`;
+    const antes = x.tipo === 'plano' ? (x.r.val_antes != null ? (x.r.val_antes ? 'Realizado' : 'Não realizado') : '') : x.a.retorno_antes ? CAM_RET[x.a.retorno_antes]?.[0] || x.a.retorno_antes : '';
+    const st = x.val ? `<span class="tag ${x.val === 'corrigido' ? 'info' : 'ok'}">${x.val === 'corrigido' ? '✏ Corrigido' : '✓ Validado'}</span>${antes ? ` <span class="small muted">antes: ${esc(antes)}</span>` : ''}` : '';
+    const dt = x.tipo === 'plano' ? `data-tipo="plano" data-rid="${x.r.id}"` : `data-tipo="cam" data-rid="${x.a.id}"`;
+    const opcoes = x.tipo === 'plano' ? [['1', '✓ Realizado'], ['0', '✗ Não realizado']].filter(([v]) => (v === '1') !== x.r.realizado) : Object.entries(CAM_RET).filter(([v]) => v !== x.a.retorno).map(([v, [lb]]) => [v, lb]);
+    const bts = local ? '<span class="small muted">aguardando o envio do técnico de planos</span>'
+      : ed ? `<span class="small">Corrigir para:</span> ${opcoes.map(([v, lb]) => `<button class="btn sm" data-act="val-pla" ${dt} data-v="${v}">${lb}</button>`).join('')}<button class="btn sm" data-act="val-pla-ed" data-v="">Cancelar</button>`
+      : `${x.val ? '' : `<button class="btn sm ok" data-act="val-pla" ${dt} data-v="">✓ Validar</button>`}<button class="btn sm" data-act="val-pla-ed" data-v="${k}">✏ Corrigir</button>`;
+    return `<div class="card ap ${x.val ? 'conferido' : ''}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px"><b style="color:var(--title)">${x.p ? 'Pos. ' + posF(t, x.p) + ' · ' : ''}${esc(x.vag)}</b> ${st}<br>${res}<br><span class="small muted">Técnico de planos · ${quem}</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${bts}</div></div></div>`; };
+  const f = l.filter(x => !x.val).length;
+  return `<div class="card"><h2>📋 Técnico de planos especiais <span class="dir">${l.length} item(ns) · ${f ? f + ' a validar' : 'tudo conferido'}</span></h2>
+    <p class="small muted" style="margin:0 0 8px">Planos marcados e retornos das câmeras dados pelo técnico de planos neste trem. Valide ou corrija: a correção troca o resultado (um plano corrigido para Não realizado volta como pendente para as equipes).</p>
+    <div class="vagoes">${l.map(linha).join('')}</div></div>`;
+}
 function telaValidar(t) {
   if (!t) { S.valTrem = null; return espValidacao(); }
-  const todos = apsVal(t), falta = todos.filter(x => x.r && !x.r.val).length, abertos = blocosAbertos(t), aps = todos.filter(x => casaVag(t.vagoes[x.p - 1], S.valBusca));
+  const todos = apsVal(t), plaF = plaAVal(t).length, falta = todos.filter(x => x.r && !x.r.val).length + plaF, abertos = blocosAbertos(t), aps = todos.filter(x => casaVag(t.vagoes[x.p - 1], S.valBusca));
   return `<button class="btn sm" data-act="val-voltar" style="margin-bottom:12px">← Fila de validação</button>
   <div class="card"><h2>Trem ${esc(t.prefixo)} <span class="dir">${dataBR(t.data)} · turno ${t.turno} · ${t.linha}</span></h2>
     <div class="resumo"><div><b>${t.vagoes.length}</b><span>na composição</span></div><div><b>${inspecionados(t)}</b><span>inspecionados</span></div><div><b>${todos.length}</b><span>apontamentos</span></div><div><b style="color:${falta ? 'var(--warn)' : 'var(--ok)'}">${falta}</b><span>a conferir</span></div></div>
     ${t.status === 'andamento' ? `<p class="nota" style="margin:0 0 8px">🔄 <b>Trem ainda em revista.</b> Aparecem os apontamentos dos blocos já finalizados pelas equipes${abertos.length ? ` · faltam finalizar: ${abertos.map(x => 'Equipe ' + x.n).join(', ')}` : ' · todos os blocos finalizados'}. Um apontamento novo com ocorrência, material ou plano depois da conclusão reabre a validação sozinho.</p>` : ''}
     <p class="small muted" style="margin:0">Líder ${esc(t.lider)}${t.motivoParcial ? ' · inspeção parcial: ' + esc(t.motivoParcial) : ''}${t.desvios.length ? ' · desvio ' + dur(tempoDesvio(t)) : ''}${t.obsFech ? ' · “' + esc(t.obsFech) + '”' : ''}</p>
     ${falta ? `<div class="acoes"><button class="btn sm" data-act="val-todos" data-id="${t.id}">✓ Validar todos os que faltam (${falta})</button></div>` : ''}</div>
+  ${valPlaHtml(t)}
   <p class="nota" style="margin:0 0 10px">Aparecem os vagões com <b>defeito, material ou ocorrência</b>, os com <b>plano especial respondido</b> (Realizado / Não realizado) e os com <b>plano especial sem resposta</b> da equipe. Vagões OK sem plano e pendentes não entram.</p>
   ${campoBuscaVal('Buscar vagão neste trem')}${S.valBusca ? `<p class="small" style="margin:-4px 0 10px">Mostrando <b>${aps.length}</b> de ${todos.length} apontamento(s) com “${esc(S.valBusca)}”.</p>` : ''}
   <div class="vagoes">${aps.map(({ p, r, ex }) => { const d = donoPos(t, p) || { n: r?.equipe ?? '–', membros: [] }, rf = restrDe(t, p);
@@ -2676,14 +2726,15 @@ const quandoCurto = q => q ? dataBR(new Date(q)) + ' ' + horaDe(q) : '';
 // tipo do plano pelo nome da planilha (os dois planos de DDV ficam juntos); nome novo sem regra vira o próprio tipo
 const TIPOS_PLANO = [['Longarina', /long/i], ['DDV', /ddv/i], ['Amparo balanço', /ampar/i], ['Dual', /dual/i], ['Friso', /friso/i], ['Freio isolado', /freio/i]];
 const tipoPlano = nome => (TIPOS_PLANO.find(([, re]) => re.test(nome || '')) || [String(nome || '').trim()])[0];
+const valTagPla = (val, por, antes) => !val ? (PDED.semVal ? '' : ' <span class="tag neu">aguardando validação</span>') : ` <span class="tag ${val === 'corrigido' ? 'info' : 'ok'}">${val === 'corrigido' ? '✏ Corrigido' : '✓ Validado'}${por ? ' por ' + esc(C(por).nome.split(' ').slice(0, 2).join(' ')) : ''}</span>${antes ? ` <span class="small muted">antes: ${esc(antes)}</span>` : ''}`;
 const chaveDed = (vag, pl) => 'k' + [...(vag + '|' + pl)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36).replace('-', 'm');
 S.dedFotos = {}; S.dedObs = {}; S.dedFech = {};
 function linhaDed(it) {
   if (it.cam) { const a = it.cam, r = a.retorno && CAM_RET[a.retorno];
-    return `<div class="ded-linha ded-cam">${podeDed() && S.papel !== 'esp' ? camRetorno(a) : `<span>📷 <b>${esc(a.descricao)}</b><br>${r ? `<span class="tag ${r[1]}">${r[0]}</span>` : '<span class="tag warn">Sem retorno</span>'}</span>`}</div>`; }
+    return `<div class="ded-linha ded-cam">${a.retorno && C(a.retorno_por).perfil === 'tec_planos' ? `<div class="small" style="flex-basis:100%">${valTagPla(a.retorno_val, a.retorno_val_por, a.retorno_antes ? CAM_RET[a.retorno_antes]?.[0] : '')}</div>` : ''}${podeDed() && S.papel !== 'esp' ? camRetorno(a) : `<span>📷 <b>${esc(a.descricao)}</b><br>${r ? `<span class="tag ${r[1]}">${r[0]}</span>` : '<span class="tag warn">Sem retorno</span>'}</span>`}</div>`; }
   const k = chaveDed(it.vag, it.plano), d = dedDe(it.vag, it.plano), eq = it.ex, edit = S.dedEdit === k, pode = podeDed() && S.papel !== 'esp' && !it.cheg;
   const fotosD = fotosDe(d?.foto_url), novas = S.dedFotos[k] || [];
-  const st = d ? `<span class="tag ${d.realizado ? 'ok' : 'bad'}">${d.realizado ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc(C(d.por).nome.split(' ').slice(0, 2).join(' '))} · ${quandoCurto(d.quando)}</span>${d.obs ? `<br><span class="small">💬 ${esc(d.obs)}</span>` : ''}${btnFotos({ fotos: fotosD }, '📷 Ver foto')}`
+  const st = d ? `<span class="tag ${d.realizado ? 'ok' : 'bad'}">${d.realizado ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc(C(d.por).nome.split(' ').slice(0, 2).join(' '))} · ${quandoCurto(d.quando)}</span>${valTagPla(d.val, d.val_por, d.val_antes == null ? '' : d.val_antes ? 'Realizado' : 'Não realizado')}${d.obs ? `<br><span class="small">💬 ${esc(d.obs)}</span>` : ''}${btnFotos({ fotos: fotosD }, '📷 Ver foto')}`
     : eq ? `<span class="tag ${eq.ok ? 'ok' : 'bad'}">Equipe da revista: ${eq.ok ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc((eq.por || '').split(' ').slice(0, 2).join(' '))}</span>`
     : '<span class="tag warn">Pendente</span>';
   const dt = `data-k="${k}" data-vag="${esc(it.vag)}" data-pl="${esc(it.plano)}" data-trem="${esc(it.tremId || '')}"`;
@@ -6022,11 +6073,14 @@ async function carregarCamTec() {
   try {
     const out = {};
     for (let i = 0; i < ids.length; i += 100) {
-      const rows = await tudo(() => sb.from('cam_apontamentos').select('id,trem_id,trem_pos,vagao,descricao,foto,por,criado_em,status,retorno,retorno_obs,retorno_em,retorno_por,prefixo,posicao').in('trem_id', ids.slice(i, i + 100)).order('criado_em'));
+      const rows = await tudo(() => sb.from('cam_apontamentos').select('id,trem_id,trem_pos,vagao,descricao,foto,por,criado_em,status,retorno,retorno_obs,retorno_em,retorno_por,prefixo,posicao' + (CAMT.semVal ? '' : ',retorno_val,retorno_val_por,retorno_antes')).in('trem_id', ids.slice(i, i + 100)).order('criado_em'))
+        .catch(e => { if (CAMT.semVal || !(e?.code === '42703' || /could not find .* column|does not exist/i.test(String(e?.message || ''))) || !/retorno_val|retorno_antes/i.test(String(e?.message || ''))) throw e; CAMT.semVal = true; return tudo(() => sb.from('cam_apontamentos').select('id,trem_id,trem_pos,vagao,descricao,foto,por,criado_em,status,retorno,retorno_obs,retorno_em,retorno_por,prefixo,posicao').in('trem_id', ids.slice(i, i + 100)).order('criado_em')); });
       rows.forEach(r => (out[r.trem_id] ||= []).push(r));
     }
     const fila = [...REJ, ...FILA].filter(o => o.fn === 'cam_retorno');           // retorno ainda não enviado: vale o do aparelho
-    Object.values(out).flat().forEach(r => { const o = fila.filter(x => x.args.p_id === r.id).pop(); if (o) Object.assign(r, { retorno: o.args.p_retorno, retorno_obs: o.args.p_obs, status: 'retornado' }); });
+    Object.values(out).flat().forEach(r => { const o = fila.filter(x => x.args.p_id === r.id).pop(); if (o) Object.assign(r, { retorno: o.args.p_retorno, retorno_obs: o.args.p_obs, status: 'retornado', retorno_val: null }); });
+    [...REJ, ...FILA].filter(o => o.fn === 'cam_validar_retorno').forEach(o => { const r = Object.values(out).flat().find(x => x.id === o.args.p_id); if (!r) return;   // validação ainda não enviada
+      const nv = o.args.p_retorno; if (!nv || nv === r.retorno) r.retorno_val = 'ok'; else Object.assign(r, { retorno_val: 'corrigido', retorno_antes: r.retorno_antes || r.retorno, retorno: nv }); });
     CAMT.porTrem = out; CAMT.em = Date.now();
     camFotos(Object.values(out).flat());
   } catch (e) { CAMT.falhou = Date.now(); }
@@ -6763,7 +6817,10 @@ document.addEventListener('click', async e => {
     case 'val-todos': {
       const t = tremQualquer(el.dataset.id), ps = apsVal(t).filter(x => x.r && !x.r.val).map(x => x.p);
       ps.forEach(p => Object.assign(t.reg[p], { val: 'ok', valPor: DB.me.nome }));
-      enviar({ tabela: 'registros', acao: 'update', dados: { val: 'ok' }, filtro: [['trem_id', 'eq', t.id], ['posicao', 'in', ps]], desc: 'Validação' }); toast('Apontamentos validados'); break;
+      if (ps.length) enviar({ tabela: 'registros', acao: 'update', dados: { val: 'ok' }, filtro: [['trem_id', 'eq', t.id], ['posicao', 'in', ps]], desc: 'Validação' });
+      plaAVal(t).forEach(x => { if (x.tipo === 'plano') { if (typeof x.r.id !== 'number') return; Object.assign(x.r, { val: 'ok', val_por: DB.me.id }); enviar({ acao: 'rpc', fn: 'pded_validar', args: { p_id: x.r.id, p_realizado: null }, desc: 'Validação do técnico de planos · ' + x.vag }); }
+        else { x.a.retorno_val = 'ok'; enviar({ acao: 'rpc', fn: 'cam_validar_retorno', args: { p_id: x.a.id, p_retorno: null }, desc: 'Validação do retorno das câmeras · ' + x.vag }); } });
+      PDED.em++; dedGuardar(); toast('Apontamentos validados'); break;
     }
     case 'val-corrigir': abrirVagao(+el.dataset.p, el.dataset.id, true); return;
     case 'ret-segue': S.retSeg = el.dataset.id + ':' + el.dataset.p; render(); setTimeout(() => $('ret-dest')?.focus(), 30); return;
@@ -6777,8 +6834,23 @@ document.addEventListener('click', async e => {
       enviar({ tabela: 'registros', acao: 'update', dados: { ret_decisao: r.retDec, ret_destino: dest || null, ret_por: limpar ? null : DB.me.id, ret_em: em }, filtro: [['trem_id', 'eq', t.id], ['posicao', 'eq', p]], desc: 'Vagão retido ' + t.vagoes[p - 1] });
       toast(limpar ? 'Decisão desfeita: escolha de novo' : segue ? t.vagoes[p - 1] + ' segue para ' + dest : t.vagoes[p - 1] + ': retenção confirmada'); break;
     }
+    case 'val-pla-ed': S.valPlaEd = v || null; break;
+    case 'val-pla': {
+      S.valPlaEd = null;
+      if (el.dataset.tipo === 'plano') { const id = +el.dataset.rid, r = PDED.lista.find(x => x.id === id); if (!r) return;
+        const nv = v === '' ? null : v === '1';
+        if (nv == null || nv === r.realizado) Object.assign(r, { val: 'ok', val_por: DB.me.id }); else Object.assign(r, { val: 'corrigido', val_antes: r.val_antes ?? r.realizado, realizado: nv, val_por: DB.me.id });
+        PDED.em++; dedGuardar();
+        enviar({ acao: 'rpc', fn: 'pded_validar', args: { p_id: id, p_realizado: nv }, desc: 'Validação do técnico de planos · ' + r.vagao });
+        toast(r.val === 'corrigido' ? 'Corrigido para ' + (r.realizado ? 'Realizado' : 'Não realizado') + ': ' + r.plano : 'Validado: ' + r.vagao + ' · ' + r.plano); break; }
+      const a = Object.values(CAMT.porTrem).flat().find(x => x.id === el.dataset.rid); if (!a) return;
+      if (!v || v === a.retorno) a.retorno_val = 'ok'; else Object.assign(a, { retorno_val: 'corrigido', retorno_antes: a.retorno_antes || a.retorno, retorno: v });
+      enviar({ acao: 'rpc', fn: 'cam_validar_retorno', args: { p_id: a.id, p_retorno: v || null }, desc: 'Validação do retorno das câmeras · ' + a.vagao });
+      toast(a.retorno_val === 'corrigido' ? 'Retorno corrigido: ' + CAM_RET[a.retorno][0] : 'Retorno validado: ' + a.vagao); break;
+    }
     case 'val-concluir': {
       const t = tremQualquer(el.dataset.id), parecer = ($('parecer')?.value || '').trim();
+      if (plaAVal(t).length) { toast('📋 Valide os itens do técnico de planos antes de concluir: ' + plaAVal(t).map(x => x.vag).join(', ')); return; }
       if (camSemRetTrem(t).length) { toast('📷 Dê o retorno das câmeras antes de concluir: ' + camSemRetTrem(t).map(a => a.vagao).join(', ')); return; }
       if (retSemDec(t).length) { toast('🚩 Decida os vagões retidos antes de concluir: ' + retSemDec(t).map(x => t.vagoes[x.p - 1]).join(', ')); return; }
       t.validacao = { status: 'validado', por: DB.me.nome, em: new Date().toISOString(), parecer, corrigidos: apontamentos(t).filter(x => x.r?.val === 'corrigido').length };
