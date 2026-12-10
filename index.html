@@ -731,7 +731,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.73';
+const VERSAO = '2.74';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2197,9 +2197,12 @@ function qdDados(d, t) {                       // o que está na tela: edição 
   const k = qdChave(d, t);
   if (QD.edit[k]) return QD.edit[k];
   const s = qdLinha(d, t);
-  if (s) return QD.edit[k] = JSON.parse(JSON.stringify(s.dados));
   const ant = qdAnterior(d, t)?.dados;
-  return QD.edit[k] = { ck: {}, cx: {}, veic: [0, 1].map(i => ({ ...qdVeicVazio(), modelo: ant?.veic?.[i]?.modelo || '', placa: ant?.veic?.[i]?.placa || '' })), obs: '', atencao: ant?.atencao || '' };
+  // v2.74: o nível de combustível passa de um turno para o outro (o mesmo veículo pela placa, senão pela posição); o líder confere e ajusta
+  const combAnt = (v, i) => { const pl = String(v.placa || '').trim().toUpperCase(), a = ant?.veic || []; if (!pl && !String(v.modelo || '').trim()) return '';   // veículo vazio não herda (senão viraria obrigatório)
+    return (pl && a.find(x => String(x.placa || '').trim().toUpperCase() === pl) || a[i])?.comb || ''; };
+  if (s) { const q = QD.edit[k] = JSON.parse(JSON.stringify(s.dados)); (q.veic || []).forEach((v, i) => { if (!v.comb && v.combHerdado == null) { v.comb = combAnt(v, i); v.combHerdado = v.comb ? 1 : 0; } }); return q; }
+  return QD.edit[k] = { ck: {}, cx: {}, veic: [0, 1].map(i => { const v = { ...qdVeicVazio(), modelo: ant?.veic?.[i]?.modelo || '', placa: ant?.veic?.[i]?.placa || '' }; v.comb = combAnt(v, i); v.combHerdado = v.comb ? 1 : 0; return v; }), obs: '', atencao: ant?.atencao || '' };
 }
 const qdAnterior = (d, t) => QD.l.filter(x => !(x.data === d && x.turno === t) && x.data <= d).sort((a, b) => b.data.localeCompare(a.data) || String(b.atualizado_em).localeCompare(String(a.atualizado_em)))[0];
 const qdVeicUsado = v => !!(v.modelo || v.placa || v.km || v.comb || v.saldo || v.obs);
@@ -2248,7 +2251,7 @@ function cardQuadro(tt) {
       <label class="campo">Placa<input data-qd="veic.${i}.placa" value="${esc(v.placa)}" placeholder="ex.: UBP3E76"></label>
       <label class="campo">KM<input data-qd="veic.${i}.km" value="${esc(v.km)}" inputmode="numeric" placeholder="${kmAnt ? 'último: ' + esc(kmAnt) : ''}"></label></div>
       <div class="qd-comb"><label class="campo">Combustível<select data-qd="veic.${i}.comb"><option value="">Selecione</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(v.comb || '') === String(n) ? 'selected' : ''}>${n}/8${n === 8 ? ' (cheio)' : n === 4 ? ' (meio tanque)' : ''}</option>`).join('')}</select></label>
-        <div class="qd-gauge" id="qd-gauge-${i}">${gaugeComb(v.comb)}</div>
+        <div class="qd-gauge" id="qd-gauge-${i}">${gaugeComb(v.comb)}${v.combHerdado && v.comb ? '<div class="small muted" style="line-height:1.3;margin-top:4px">do turno anterior: confira</div>' : ''}</div>
         <label class="campo">Saldo do cartão (R$)<input data-qd="veic.${i}.saldo" id="qd-saldo-${i}" class="${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}" value="${esc(v.saldo || '')}" inputmode="decimal" placeholder="ex.: 4.059,06"></label></div>
       <p class="small saldo-baixo" id="qd-saldo-av-${i}" style="margin:-4px 0 8px" ${saldoBaixo(v.saldo) ? '' : 'hidden'}>⚠ Saldo abaixo de R$ 1.000,00</p>
       <label class="campo">Observações<input data-qd="veic.${i}.obs" value="${esc(v.obs)}" placeholder="ex.: pneu dianteiro baixo"></label></fieldset>`; };
@@ -7101,7 +7104,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset?.qd) { const q = qdDados(dataOp(), T()), p = e.target.dataset.qd.split('.'); let o = q; p.slice(0, -1).forEach(k => o = o[k]);
     o[p[p.length - 1]] = /\.(km|saldo)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value;
     if (/\.saldo$/.test(e.target.dataset.qd)) { const b = saldoBaixo(e.target.value); e.target.classList.toggle('saldo-baixo', b); const av = $('qd-saldo-av-' + p[1]); if (av) av.hidden = !b; }
-    if (/\.comb$/.test(e.target.dataset.qd)) { const g = $('qd-gauge-' + p[1]); if (g) g.innerHTML = gaugeComb(e.target.value); }
+    if (/\.comb$/.test(e.target.dataset.qd)) { o.combHerdado = 0; const g = $('qd-gauge-' + p[1]); if (g) g.innerHTML = gaugeComb(e.target.value); }
     qdSalvar(dataOp(), T()); return; }
   if (e.target.dataset?.af) { ALC.form[e.target.dataset.af] = e.target.value; const b = $('alc-salvar'); if (b) b.disabled = !alcFormOk() || ALC.salvando; return; }
   if (e.target.dataset?.cf) { CAM.form[e.target.dataset.cf] = e.target.value; if (e.target.dataset.cf === 'vagao') CAM.form.forcar = false; camAtualizaVag(); return; }
