@@ -229,6 +229,14 @@ label.campo textarea { min-height: 120px; font-family: ui-monospace, Menlo, mono
 .tv-trem b.pref { font-size: 30px; color: var(--title); } .tv-barra { height: 26px; background: var(--line); border-radius: 13px; overflow: hidden; } .tv-barra i { display: block; height: 100%; background: var(--s1); border-radius: 13px; transition: width 1s; }
 .tv-trem .pct { font-size: 32px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .tv-pontos { display: flex; gap: 8px; justify-content: center; padding: 8px 0 12px; } .tv-pontos i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); } .tv-pontos i.on { background: var(--s1); }
+.tv-faixa { background: #d93025; color: #fff; font-weight: 800; font-size: 20px; padding: 8px 22px; animation: tvpisca 1.2s ease-in-out infinite; } .tv-faixa[hidden] { display: none; }
+@keyframes tvpisca { 50% { background: #a50e0e; } }
+.tv-alerta { flex: 1; border-radius: 18px; padding: 26px 32px; color: #fff; animation: tvpisca2 1s ease-in-out infinite; display: flex; flex-direction: column; gap: 14px; }
+@keyframes tvpisca2 { 0%, 100% { background: #d93025; } 50% { background: #8c1010; } }
+.tv-alerta h2 { font-size: 54px; margin: 0; color: #fff; } .tv-alerta .tv-al { display: grid; grid-template-columns: 1fr auto; align-items: center; background: rgba(255,255,255,.14); border-radius: 14px; padding: 14px 22px; font-size: 24px; }
+.tv-alerta .tv-al b.pref { font-size: 60px; } .tv-alerta .tv-al .tv-min { font-size: 78px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.tv-veic { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; } .tv-veic .tv-card { display: flex; gap: 20px; align-items: center; }
+.tv-veic .sal { font-size: 46px; font-weight: 900; font-variant-numeric: tabular-nums; } .tv-veic .sal.saldo-baixo { color: var(--bad); }
 .tv-dupla { display: grid; grid-template-columns: 1fr 1.4fr; gap: 18px; align-items: start; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: var(--primary); color: var(--primary-ink); padding: 12px 18px; border-radius: var(--radius); font-weight: 700; z-index: 40; transition: transform .25s, opacity .25s; opacity: 0; pointer-events: none; max-width: calc(100% - 32px); }
 .toast.on { transform: translateX(-50%) translateY(0); opacity: 1; }
@@ -755,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.75';
+const VERSAO = '2.76';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4050,26 +4058,38 @@ function progGeral() {
 // Tela cheia por cima do app, com relógio próprio: troca de indicador a cada N segundos com transição. Os dados vêm do
 // mesmo carregamento do app (DB.trens a cada 30 s e o histórico HIST); a recarga do app não reinicia a apresentação.
 // Fica ligado no aparelho (localStorage): depois de uma atualização do app, volta sozinho para a TV.
-const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados']];
-const TVCFG = Object.assign({ on: false, seg: 15, telas: TV_TELAS.map(x => x[0]) }, lsLer('rzto_tv', {}));
-const TV = { ativo: false, i: 0, pausa: false, timer: null, relogio: null, lock: null, histEm: 0 };
+const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão dos veículos']];
+const TVCFG = Object.assign({ on: false, seg: 15, telas: TV_TELAS.map(x => x[0]), som: true }, lsLer('rzto_tv', {}));
+if (!TVCFG.vistas?.includes('comb')) { if (!TVCFG.telas.includes('comb')) TVCFG.telas.push('comb'); TVCFG.vistas = TV_TELAS.map(x => x[0]); }   // tela nova entra ligada para quem já usava
+const TV = { ativo: false, i: 0, pausa: false, timer: null, relogio: null, lock: null, histEm: 0, alertados: new Set(), bipEm: 0, audio: null };
+// v2.76: trem em revista há mais de META_MIN min (desde a entrega) vira alerta: tela vermelha na hora, faixa piscando nas outras e um bipe
+const tvAtrasados = () => atuais().filter(t => t.inicio && difMin(t.inicio, agora()) > META_MIN).sort((a, b) => difMin(b.inicio, agora()) - difMin(a.inicio, agora()));
+function tvBip() {
+  if (!TVCFG.som) return;
+  try { const C = TV.audio || (TV.audio = new (window.AudioContext || window.webkitAudioContext)()); if (C.state === 'suspended') C.resume().catch(() => {});
+    [0, .35, .7].forEach(t0 => { const o = C.createOscillator(), g = C.createGain(); o.type = 'square'; o.frequency.value = 880; o.connect(g); g.connect(C.destination);
+      const t = C.currentTime + t0; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .25); o.start(t); o.stop(t + .27); }); } catch {}
+}
+function tvSomEstado() { const el = $('tv-som'); if (!el) return; const bloq = TVCFG.som && (!TV.audio || TV.audio.state !== 'running'); el.hidden = !bloq; }
 const tvGravar = () => lsGravar('rzto_tv', TVCFG);
-const tvTelas = () => { const l = TV_TELAS.filter(([k]) => TVCFG.telas.includes(k)); return l.length ? l : TV_TELAS; };
+const tvTelas = () => { let l = TV_TELAS.filter(([k]) => TVCFG.telas.includes(k)); if (!l.length) l = TV_TELAS; return tvAtrasados().length ? [['alerta', `⚠ Trem acima de ${META_MIN} min`], ...l] : l; };
 function vistaTV() {
   return `<div class="card"><h2>📺 Modo TV</h2><p style="margin:0 0 10px">Os indicadores passam sozinhos em tela cheia, com transição, para deixar numa TV. Os números se atualizam sozinhos (trens a cada 30 s, histórico a cada 10 min).</p>
     <div class="small muted" style="margin:0 0 4px">Telas que passam</div>
     <div class="chips">${TV_TELAS.map(([k, l]) => `<button class="chip ${TVCFG.telas.includes(k) ? 'on' : ''}" data-act="tv-tela" data-v="${k}">${l}</button>`).join('')}</div>
     <label class="campo" style="max-width:220px;margin-top:10px">Tempo em cada tela<select data-act="tv-seg">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${+TVCFG.seg === n ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label>
+    <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-act="tv-som" ${TVCFG.som ? 'checked' : ''}> 🔔 Bipe quando um trem passar de ${META_MIN} min em revista</label>
     <div class="acoes"><button class="btn primary big" data-act="tv-iniciar">▶ Iniciar o Modo TV</button></div>
-    <p class="small muted" style="margin:10px 0 0">Na TV: <b>Esc</b> sai, <b>← →</b> trocam de tela, <b>espaço</b> ou um clique pausam. A tela cheia abre ao iniciar; se a TV atualizar o app sozinha, ela volta para o Modo TV (para tela cheia de novo, use F11 ou o modo quiosque do navegador da TV).</p></div>`;
+    <p class="small muted" style="margin:10px 0 0">Na TV: <b>Esc</b> sai, <b>← →</b> trocam de tela, <b>espaço</b> ou um clique pausam. Trem em revista há mais de ${META_MIN} min aparece na hora numa tela vermelha, com bipe, e fica numa faixa piscando no topo até terminar. A tela cheia abre ao iniciar; se a TV atualizar o app sozinha, ela volta para o Modo TV (para tela cheia de novo, use F11 ou o modo quiosque do navegador da TV).</p></div>`;
 }
 function tvIniciar(gesto) {
   if (TV.ativo) return;
   let el = $('tv'); if (!el) { el = document.createElement('div'); el.id = 'tv'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="tv-topo"><h1>Revistamento ZTO · <span id="tv-tit"></span></h1><div class="tv-at" id="tv-at"></div><div class="tv-rel" id="tv-rel"></div><button data-act="tv-sair">✕ Sair</button></div>
-    <div class="tv-prog"><i id="tv-barra"></i></div><div class="tv-corpo" id="tv-corpo"></div><div class="tv-pontos" id="tv-pontos"></div>`;
+  el.innerHTML = `<div class="tv-topo"><h1>Revistamento ZTO · <span id="tv-tit"></span></h1><div class="tv-at" id="tv-at"></div><button id="tv-som" data-act="tv-som-on" hidden>🔇 Toque para ativar o som</button><div class="tv-rel" id="tv-rel"></div><button data-act="tv-sair">✕ Sair</button></div>
+    <div class="tv-faixa" id="tv-faixa" hidden></div><div class="tv-prog"><i id="tv-barra"></i></div><div class="tv-corpo" id="tv-corpo"></div><div class="tv-pontos" id="tv-pontos"></div>`;
   el.hidden = false; Object.assign(TV, { ativo: true, i: 0, pausa: false }); TVCFG.on = true; tvGravar();
-  tvZoom(); if (gesto) document.documentElement.requestFullscreen?.().catch(() => {});
+  tvZoom(); if (gesto) { document.documentElement.requestFullscreen?.().catch(() => {}); try { TV.audio = TV.audio || new (window.AudioContext || window.webkitAudioContext)(); TV.audio.resume?.(); } catch {} }
+  TV.alertados = new Set(tvAtrasados().map(t => t.id)); if (TV.alertados.size) TV.bipEm = 0;   // os que já estavam atrasados também tocam uma vez
   tvAcordar(); tvRelogio(); clearInterval(TV.relogio); TV.relogio = setInterval(tvRelogio, 1000);
   tvMostrar(0);
 }
@@ -4086,12 +4106,20 @@ function tvRelogio() {
   const at = $('tv-at'), em = DB.atualizadoEm ? new Date(DB.atualizadoEm) : null, velho = !em || Date.now() - em > 5 * 60e3;
   if (at) { at.className = 'tv-at' + (velho ? ' velho' : ''); at.innerHTML = em ? (velho ? '⚠ Sem atualizar desde ' : 'Atualizado às ') + horaDe(em.toISOString()) + '<br>' + dataBR(new Date()) : 'Carregando…'; }
   if (NOVA && podeRecarregar()) location.reload();                       // versão nova publicada: recarrega e volta sozinho para a TV
+  const atr = tvAtrasados(), novos = atr.filter(t => !TV.alertados.has(t.id)), fx = $('tv-faixa');
+  TV.alertados = new Set([...TV.alertados].filter(id => atr.some(t => t.id === id)).concat(novos.map(t => t.id)));
+  if (fx) { fx.hidden = !atr.length; fx.textContent = atr.length ? `⚠ ${atr.length === 1 ? 'Trem' : atr.length + ' trens'} há mais de ${META_MIN} min em revista: ` + atr.map(t => `${t.prefixo} (${dur(difMin(t.inicio, agora()))})`).join(' · ') : ''; }
+  document.querySelectorAll('#tv [data-ini]').forEach(el => { el.textContent = dur(difMin(el.dataset.ini, agora())); });
+  if (novos.length || (atr.length && Date.now() - TV.bipEm > 10 * 60e3)) { TV.bipEm = Date.now(); tvBip(); if (novos.length || !TV.pausa) tvMostrar(0, 'alerta'); }   // bipe na hora e a cada 10 min enquanto durar
+  else if (!atr.length && TV.k === 'alerta') tvMostrar(0);   // o trem terminou: sai do alerta
+  tvSomEstado();
+  if (Date.now() - QD.em > 60e3) qdCarregar().catch(() => {});
   if (Date.now() - TV.histEm > 10 * 60e3) { TV.histEm = Date.now(); if (!DEMO) carregarHist().catch(() => {}); }
 }
-function tvMostrar(i) {
+function tvMostrar(i, chave) {
   if (!TV.ativo) return;
-  const l = tvTelas(); TV.i = ((i % l.length) + l.length) % l.length;
-  const [k, tit] = l[TV.i], c = $('tv-corpo'); if (!c) return;
+  const l = tvTelas(); if (chave) { const j = l.findIndex(x => x[0] === chave); if (j >= 0) i = j; } TV.i = ((i % l.length) + l.length) % l.length;
+  const [k, tit] = l[TV.i], c = $('tv-corpo'); if (!c) return; TV.k = k;
   let html; try { html = tvTela(k); } catch (e) { html = `<p class="muted">Não foi possível montar esta tela (${esc(e.message || e)}).</p>`; }
   c.innerHTML = `<div class="tv-slide">${html}</div>`; $('tv-tit').textContent = tit;
   $('tv-pontos').innerHTML = l.map((_, j) => `<i class="${j === TV.i ? 'on' : ''}"></i>`).join('');
@@ -4103,11 +4131,26 @@ function tvTela(k) {
   const todas = linhasHist(), semClima = todas.filter(r => !porClima(r)), hoje = isoData(new Date()), mes = hoje.slice(0, 7);
   const num = (r, v, d = '', cls = '') => `<div class="tv-num ${cls}"><div class="r">${r}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   const pctTxt = a => a.total ? pct1(a.insp, a.total) + '%' : '–';
+  if (k === 'alerta') {
+    const l = tvAtrasados();
+    return `<div class="tv-alerta"><h2>⚠ Trem há mais de ${META_MIN} min em revista</h2><p style="font-size:22px;margin:0">Tempo contado desde a entrega para revisão · meta ${META_MIN} min</p>
+      ${l.slice(0, 4).map(t => `<div class="tv-al"><div><b class="pref">${esc(t.prefixo)}</b> <span>${esc(t.linha)} · turno ${t.turno} · líder ${esc((t.lider || '').split(' ')[0])}</span><br><span>entregue às ${t.inicio} · ${inspecionados(t)} de ${t.vagoes.length} vagões revistados</span></div><div class="tv-min" data-ini="${t.inicio}">${dur(difMin(t.inicio, agora()))}</div></div>`).join('')}</div>`;
+  }
+  if (k === 'comb') {
+    // último registro de cada veículo (pela placa) nos quadros do turno dos últimos 20 dias
+    const por = new Map(); [...QD.l].sort((a, b) => String(b.atualizado_em || b.data).localeCompare(String(a.atualizado_em || a.data))).forEach(q => (q.dados?.veic || []).forEach(v => {
+      const pl = String(v.placa || '').trim().toUpperCase(); if (pl && !por.has(pl) && (v.comb || v.saldo)) por.set(pl, { v, q }); }));
+    const l = [...por.values()].slice(0, 4);
+    return `<h2>⛽ Combustível e cartão dos veículos</h2><p class="tv-sub">como o último turno deixou cada veículo (quadro do turno) · saldo em vermelho abaixo de ${saldoTxt(SALDO_MIN)}</p>
+      ${l.length ? `<div class="tv-veic">${l.map(({ v, q }) => `<div class="tv-card"><div>${gaugeComb(v.comb, 220)}</div><div><b style="font-size:34px;color:var(--title)">${esc(v.modelo || 'Veículo')}</b><div style="font-size:22px" class="muted">${esc(String(v.placa).toUpperCase())}${v.km ? ' · KM ' + esc(v.km) : ''}</div>
+        <div class="muted" style="margin-top:10px;font-size:16px">SALDO DO CARTÃO</div><div class="sal ${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${v.saldo ? saldoTxt(v.saldo) : '–'}</div>${saldoBaixo(v.saldo) ? '<span class="tag bad" style="font-size:16px">abaixo de R$ 1.000</span>' : ''}
+        <div class="muted" style="font-size:15px;margin-top:8px">turno ${esc(q.turno)} · ${dataBR(deISO(q.data))}</div></div></div>`).join('')}</div>` : '<p style="font-size:26px" class="muted">Nenhum quadro do turno com combustível ou saldo nos últimos 20 dias.</p>'}`;
+  }
   if (k === 'agora') {
     const l = atuais().slice().sort((a, b) => a.turno.localeCompare(b.turno) || String(a.criadoEm).localeCompare(String(b.criadoEm))), val = DB.trens.filter(t => t.status === 'concluido' && t.validacao?.status === 'pendente').length;
     return `<h2>🚆 Trens em revista agora</h2><p class="tv-sub">${l.length} trem(ns) no pátio sendo revistado(s) · ${val} aguardando a validação técnica</p>
-      <div class="tv-card" style="flex:1;overflow:hidden">${l.length ? l.slice(0, 7).map(t => { const n = inspecionados(t), p = t.vagoes.length ? Math.round(n / t.vagoes.length * 100) : 0;
-        return `<div class="tv-trem"><div><b class="pref">${esc(t.prefixo)}</b><br><span class="muted">${esc(t.linha)} · turno ${t.turno}</span></div><div><div class="tv-barra"><i style="width:${p}%"></i></div><span class="muted">${n} de ${t.vagoes.length} vagões${t.inicio ? ' · desde ' + t.inicio : ''} · líder ${esc((t.lider || '').split(' ')[0])}</span></div><div class="pct">${p}%</div></div>`; }).join('')
+      <div class="tv-card" style="flex:1;overflow:hidden">${l.length ? l.slice(0, 7).map(t => { const n = inspecionados(t), p = t.vagoes.length ? Math.round(n / t.vagoes.length * 100) : 0, m = t.inicio ? difMin(t.inicio, agora()) : 0, atr = m > META_MIN;
+        return `<div class="tv-trem"><div><b class="pref" style="${atr ? 'color:var(--bad)' : ''}">${esc(t.prefixo)}</b><br><span class="muted">${esc(t.linha)} · turno ${t.turno}</span></div><div><div class="tv-barra"><i style="width:${p}%;${atr ? 'background:var(--bad)' : ''}"></i></div><span class="muted">${n} de ${t.vagoes.length} vagões${t.inicio ? ' · desde ' + t.inicio + ' · ' + (atr ? '<b style="color:var(--bad)">⚠ ' + dur(m) + '</b>' : dur(m)) : ''} · líder ${esc((t.lider || '').split(' ')[0])}</span></div><div class="pct">${p}%</div></div>`; }).join('')
         : '<p class="tv-big" style="font-size:44px;color:var(--muted)">Nenhum trem em revista agora</p>'}</div>`;
   }
   if (k === 'hoje') {
@@ -4149,7 +4192,7 @@ addEventListener('resize', () => { if (TV.ativo) tvZoom(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && TV.ativo) tvAcordar(); });
 document.addEventListener('keydown', e => { if (!TV.ativo) return;
   if (e.key === 'Escape') { e.preventDefault(); tvSair(); } else if (e.key === 'ArrowRight') tvMostrar(TV.i + 1); else if (e.key === 'ArrowLeft') tvMostrar(TV.i - 1); else if (e.key === ' ') { e.preventDefault(); tvPausar(); } }, true);
-document.addEventListener('click', e => { if (TV.ativo && e.target.closest?.('#tv') && !e.target.closest('button')) tvPausar(); });
+document.addEventListener('click', e => { if (TV.ativo && e.target.closest?.('#tv') && !e.target.closest('button')) { if (TV.audio?.state === 'suspended') { TV.audio.resume().then(tvSomEstado); return; } tvPausar(); } });
 
 // ---------- Análise temporal ----------
 function progTemporal() {
@@ -6704,6 +6747,7 @@ document.addEventListener('click', async e => {
     case 'qd-print': qdEnviarFechamento(T()); return;
     case 'tv-iniciar': tvIniciar(true); return;
     case 'tv-sair': tvSair(); return;
+    case 'tv-som-on': try { TV.audio = TV.audio || new (window.AudioContext || window.webkitAudioContext)(); TV.audio.resume().then(tvSomEstado); } catch {} return;
     case 'tv-tela': { const l = TVCFG.telas; TVCFG.telas = l.includes(v) ? l.filter(x => x !== v) : TV_TELAS.map(x => x[0]).filter(x => x === v || l.includes(x)); if (!TVCFG.telas.length) TVCFG.telas = [v]; tvGravar(); break; }
     case 'print-comp': printDe('rel-comp', `composicoes-turno-${T()}-${dataOp()}.png`, `*Composições do turno ${T()} · ${dataBR(deISO(dataOp()))}*\nPercentual revisado, posição dos vagões não revisados, materiais trocados e paradas dos técnicos.`); return;
     case 'print-aderencia': printAderencia(); return;
@@ -7119,6 +7163,7 @@ document.addEventListener('change', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, N = S.novo, M = S.modal;
   if (a === 'tv-seg') { TVCFG.seg = +el.value || 15; tvGravar(); return; }
+  if (a === 'tv-som') { TVCFG.som = el.checked; tvGravar(); if (el.checked) tvBip(); return; }
   if (a === 'pf-f') { const k = el.dataset.k; PF[k] = el.value; if (k !== 'lote') { PF.sel.clear(); PF.ver = 100; } render(); }
   else if (a === 'f') { F[el.dataset.k] = el.value; render(); }
   else if (a === 'at') { AT[el.dataset.k] = el.value; render(); }
