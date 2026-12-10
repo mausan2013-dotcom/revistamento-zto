@@ -525,6 +525,8 @@ div.campo { display: block; margin-bottom: 10px; font-size: 13px; font-weight: 7
 .qd-sub { font-size: 14px; margin: 14px 0 6px; color: var(--title); }
 .qd-ck { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
 .qd-ck .chips { margin: 0; flex-shrink: 0; }
+.qd-comb { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; } .qd-comb .campo { margin: 0; min-width: 140px; }
+.qd-gauge { line-height: 0; } .qd-gauge svg { width: 150px; height: auto; display: block; }
 .qd-veic { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px 2px; margin: 0 0 10px; } .qd-veic legend { font-weight: 700; font-size: 13px; padding: 0 4px; }
 #rel-fecha th, #rel-fecha thead { position: static !important; top: auto !important; }
 .qd-obs { margin: 8px 0 0; white-space: pre-wrap; font-size: 14px; }
@@ -726,7 +728,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.71';
+const VERSAO = '2.72';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2169,7 +2171,20 @@ const QD_CX = [['base', 'Base'], ['troller', 'Troller'], ['c120', '120']];
 const QD = { l: lsLer('rzto_quadros', []), em: 0, carregando: false, sql: true, edit: {}, timer: null };
 const qdChave = (d, t) => d + '|' + t;
 const qdLinha = (d, t) => QD.l.find(x => x.data === d && x.turno === t);
-const qdVeicVazio = () => ({ modelo: '', placa: '', km: '', obs: '' });
+const qdVeicVazio = () => ({ modelo: '', placa: '', km: '', comb: '', obs: '' });
+// v2.72: nível de combustível do veículo, de 1/8 a 8/8, com um marcador de ponteiro que acompanha a escolha
+function gaugeComb(n, larg) {
+  n = +n || 0;
+  const cx = 80, cy = 84, r = 60, pt = (g, rr) => { const a = g * Math.PI / 180; return [(cx + rr * Math.cos(a)).toFixed(1), (cy - rr * Math.sin(a)).toFixed(1)]; };
+  const cor = n <= 2 ? '#d93025' : n <= 3 ? '#e37400' : '#1e8e3e';
+  const segs = Array.from({ length: 8 }, (_, i) => { const [x1, y1] = pt(180 - 22.5 * i - 1.2, r), [x2, y2] = pt(180 - 22.5 * (i + 1) + 1.2, r);
+    return `<path d="M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}" fill="none" stroke="${n && i < n ? cor : '#dfe3e8'}" stroke-width="14"/>`; }).join('');
+  const [nx, ny] = pt(180 - 22.5 * n, r - 16);
+  return `<svg viewBox="0 0 160 112" ${larg ? `width="${larg}"` : ''} role="img" aria-label="Combustível ${n ? n + '/8' : 'não informado'}">${segs}
+    <text x="14" y="104" font-size="12" font-weight="700" fill="#5f6b7a">0</text><text x="${cx}" y="16" font-size="11" font-weight="700" fill="#5f6b7a" text-anchor="middle">1/2</text><text x="146" y="104" font-size="12" font-weight="700" fill="#5f6b7a" text-anchor="end">1</text>
+    <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="${n ? '#1f2a37' : '#aab2bd'}" stroke-width="3.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="${n ? '#1f2a37' : '#aab2bd'}"/>
+    <text x="${cx}" y="108" font-size="15" font-weight="800" fill="${n ? cor : '#8a94a3'}" text-anchor="middle">${n ? n + '/8' : '–'}</text></svg>`;
+}
 function qdDados(d, t) {                       // o que está na tela: edição em curso > salvo > novo herdado do último quadro
   const k = qdChave(d, t);
   if (QD.edit[k]) return QD.edit[k];
@@ -2179,12 +2194,12 @@ function qdDados(d, t) {                       // o que está na tela: edição 
   return QD.edit[k] = { ck: {}, cx: {}, veic: [0, 1].map(i => ({ ...qdVeicVazio(), modelo: ant?.veic?.[i]?.modelo || '', placa: ant?.veic?.[i]?.placa || '' })), obs: '', atencao: ant?.atencao || '' };
 }
 const qdAnterior = (d, t) => QD.l.filter(x => !(x.data === d && x.turno === t) && x.data <= d).sort((a, b) => b.data.localeCompare(a.data) || String(b.atualizado_em).localeCompare(String(a.atualizado_em)))[0];
-const qdVeicUsado = v => !!(v.modelo || v.placa || v.km || v.obs);
+const qdVeicUsado = v => !!(v.modelo || v.placa || v.km || v.comb || v.obs);
 function qdFaltas(q) {                         // campos obrigatórios: checklist, caixas no pátio e o veículo 1 (o 2 só se começou a preencher)
   const f = [];
   QD_CK.forEach(([k, l]) => { if (!q.ck[k]) f.push(l.replace('?', '')); });
   QD_CX.forEach(([k, l]) => { if (q.cx[k] === '' || q.cx[k] == null) f.push('Caixas de sapata · ' + l); });
-  q.veic.forEach((v, i) => { if (i === 0 || qdVeicUsado(v)) { if (!v.modelo.trim()) f.push(`Veículo ${i + 1} · modelo`); if (!v.placa.trim()) f.push(`Veículo ${i + 1} · placa`); if (!String(v.km).trim()) f.push(`Veículo ${i + 1} · KM`); } });
+  q.veic.forEach((v, i) => { if (i === 0 || qdVeicUsado(v)) { if (!v.modelo.trim()) f.push(`Veículo ${i + 1} · modelo`); if (!v.placa.trim()) f.push(`Veículo ${i + 1} · placa`); if (!String(v.km).trim()) f.push(`Veículo ${i + 1} · KM`); if (!v.comb) f.push(`Veículo ${i + 1} · combustível`); } });
   return f;
 }
 async function qdCarregar(forca) {
@@ -2215,6 +2230,8 @@ function cardQuadro(tt) {
       <label class="campo">Modelo<input data-qd="veic.${i}.modelo" value="${esc(v.modelo)}" placeholder="ex.: S10"></label>
       <label class="campo">Placa<input data-qd="veic.${i}.placa" value="${esc(v.placa)}" placeholder="ex.: UBP3E76"></label>
       <label class="campo">KM<input data-qd="veic.${i}.km" value="${esc(v.km)}" inputmode="numeric" placeholder="${kmAnt ? 'último: ' + esc(kmAnt) : ''}"></label></div>
+      <div class="qd-comb"><label class="campo">Combustível<select data-qd="veic.${i}.comb"><option value="">Selecione</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(v.comb || '') === String(n) ? 'selected' : ''}>${n}/8${n === 8 ? ' (cheio)' : n === 4 ? ' (meio tanque)' : ''}</option>`).join('')}</select></label>
+        <div class="qd-gauge" id="qd-gauge-${i}">${gaugeComb(v.comb)}</div></div>
       <label class="campo">Observações<input data-qd="veic.${i}.obs" value="${esc(v.obs)}" placeholder="ex.: saldo do cartão R$ 4.059,06"></label></fieldset>`; };
   return `<div class="card quadro-turno"><h2>📋 Quadro do turno <span class="dir" id="qd-status">${qdStatus(q)}</span></h2>
     <p class="small muted" style="margin:0 0 8px">${dataBR(deISO(d))} · turno ${tt} · ${esc(liderDe(tt))}. Preenchimento obrigatório: o fechamento do turno só é enviado com o quadro completo. Fica salvo sozinho.</p>
@@ -2233,7 +2250,7 @@ function qdPrintHtml(tt) {                     // versão estática do quadro pa
   return `<div class="card relatorio-print qd-print"><h2>📋 Quadro do turno <span class="dir">${dataBR(deISO(d))} · turno ${tt} · ${esc(liderDe(tt))}</span></h2>
     <table class="tabela compacta rel"><tbody>${QD_CK.map(([k, l]) => `<tr><td>${l}</td><td class="num">${sn(q.ck[k])}</td></tr>`).join('')}
     <tr><td>Sapatas no pátio (caixas)</td><td class="num">${QD_CX.map(([k, l]) => `${l} <b>${esc(q.cx[k] ?? '–')}</b>`).join(' · ')}</td></tr>
-    ${vs.map(v => `<tr><td>🚙 <b>${esc(v.modelo)}</b> ${esc((v.placa || '').toUpperCase())}</td><td class="num">KM <b>${esc(v.km)}</b>${v.obs ? '<br><span class="small">' + esc(v.obs) + '</span>' : ''}</td></tr>`).join('')}</tbody></table>
+    ${vs.map(v => `<tr><td>🚙 <b>${esc(v.modelo)}</b> ${esc((v.placa || '').toUpperCase())}</td><td class="num">KM <b>${esc(v.km)}</b>${v.comb ? `<div style="display:flex;justify-content:flex-end;margin-top:4px">${gaugeComb(v.comb, 90)}</div>` : ''}${v.obs ? '<br><span class="small">' + esc(v.obs) + '</span>' : ''}</td></tr>`).join('')}</tbody></table>
     ${q.obs.trim() ? `<p class="qd-obs"><b>Observações:</b> ${esc(q.obs.trim())}</p>` : ''}
     ${q.atencao.trim() ? `<p class="qd-aten"><b>⚠ Atenção:</b> ${esc(q.atencao.trim())}</p>` : ''}
     <p class="small muted" style="margin:8px 0 0">Revistamento ZTO · ${dataBR(new Date())} ${agora()}</p></div>`;
@@ -7061,7 +7078,9 @@ document.addEventListener('input', e => {
   if (e.target.id === 'hvg-q') { HVG.q = e.target.value; return; }
   if (e.target.id === 'colab-q') { S.colabQ = e.target.value; const tb = $('colab-corpo'), t = (tb?.dataset.turnos || '').split(''); if (tb) { tb.innerHTML = colabLinhas(t); $('colab-n').textContent = colabContagem(t); } return; }
   if (e.target.dataset?.qd) { const q = qdDados(dataOp(), T()), p = e.target.dataset.qd.split('.'); let o = q; p.slice(0, -1).forEach(k => o = o[k]);
-    o[p[p.length - 1]] = /\.(km)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value; qdSalvar(dataOp(), T()); return; }
+    o[p[p.length - 1]] = /\.(km)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value;
+    if (/\.comb$/.test(e.target.dataset.qd)) { const g = $('qd-gauge-' + p[1]); if (g) g.innerHTML = gaugeComb(e.target.value); }
+    qdSalvar(dataOp(), T()); return; }
   if (e.target.dataset?.af) { ALC.form[e.target.dataset.af] = e.target.value; const b = $('alc-salvar'); if (b) b.disabled = !alcFormOk() || ALC.salvando; return; }
   if (e.target.dataset?.cf) { CAM.form[e.target.dataset.cf] = e.target.value; if (e.target.dataset.cf === 'vagao') CAM.form.forcar = false; camAtualizaVag(); return; }
   if (e.target.dataset?.nq) { NS.q[e.target.dataset.nq] = e.target.value.trim(); if (e.target.dataset.nq === 'pref') NS.q.trem = ''; return; }
