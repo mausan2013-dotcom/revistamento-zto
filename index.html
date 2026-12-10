@@ -526,6 +526,9 @@ div.campo { display: block; margin-bottom: 10px; font-size: 13px; font-weight: 7
 .qd-ck { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
 .qd-ck .chips { margin: 0; flex-shrink: 0; }
 .qd-comb { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; } .qd-comb .campo { margin: 0; min-width: 140px; }
+.qd-ant { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; margin: 0 0 10px; background: var(--bg); font-size: 14px; }
+.qd-ant-v { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 0; } .qd-ant-v + .qd-ant-v { border-top: 1px dashed var(--line); }
+.saldo-baixo { color: var(--bad) !important; font-weight: 800; } input.saldo-baixo { border-color: var(--bad); background: #fdecea; }
 .qd-gauge { line-height: 0; } .qd-gauge svg { width: 150px; height: auto; display: block; }
 .qd-veic { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px 2px; margin: 0 0 10px; } .qd-veic legend { font-weight: 700; font-size: 13px; padding: 0 4px; }
 #rel-fecha th, #rel-fecha thead { position: static !important; top: auto !important; }
@@ -728,7 +731,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.72';
+const VERSAO = '2.73';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2171,7 +2174,12 @@ const QD_CX = [['base', 'Base'], ['troller', 'Troller'], ['c120', '120']];
 const QD = { l: lsLer('rzto_quadros', []), em: 0, carregando: false, sql: true, edit: {}, timer: null };
 const qdChave = (d, t) => d + '|' + t;
 const qdLinha = (d, t) => QD.l.find(x => x.data === d && x.turno === t);
-const qdVeicVazio = () => ({ modelo: '', placa: '', km: '', comb: '', obs: '' });
+const qdVeicVazio = () => ({ modelo: '', placa: '', km: '', comb: '', saldo: '', obs: '' });
+// v2.73: saldo do cartão de combustível ("4.059,06" ou "4059.06" → 4059.06); abaixo de R$ 1.000 fica em vermelho
+const SALDO_MIN = 1000;
+const saldoNum = v => { let t = String(v ?? '').replace(/[^\d.,]/g, ''); if (!t) return null; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if ((t.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(t)) t = t.replace(/\./g, ''); const n = parseFloat(t); return isNaN(n) ? null : n; };
+const saldoBaixo = v => { const n = saldoNum(v); return n != null && n < SALDO_MIN; };
+const saldoTxt = v => { const n = saldoNum(v); return n == null ? '–' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
 // v2.72: nível de combustível do veículo, de 1/8 a 8/8, com um marcador de ponteiro que acompanha a escolha
 function gaugeComb(n, larg) {
   n = +n || 0;
@@ -2194,12 +2202,12 @@ function qdDados(d, t) {                       // o que está na tela: edição 
   return QD.edit[k] = { ck: {}, cx: {}, veic: [0, 1].map(i => ({ ...qdVeicVazio(), modelo: ant?.veic?.[i]?.modelo || '', placa: ant?.veic?.[i]?.placa || '' })), obs: '', atencao: ant?.atencao || '' };
 }
 const qdAnterior = (d, t) => QD.l.filter(x => !(x.data === d && x.turno === t) && x.data <= d).sort((a, b) => b.data.localeCompare(a.data) || String(b.atualizado_em).localeCompare(String(a.atualizado_em)))[0];
-const qdVeicUsado = v => !!(v.modelo || v.placa || v.km || v.comb || v.obs);
+const qdVeicUsado = v => !!(v.modelo || v.placa || v.km || v.comb || v.saldo || v.obs);
 function qdFaltas(q) {                         // campos obrigatórios: checklist, caixas no pátio e o veículo 1 (o 2 só se começou a preencher)
   const f = [];
   QD_CK.forEach(([k, l]) => { if (!q.ck[k]) f.push(l.replace('?', '')); });
   QD_CX.forEach(([k, l]) => { if (q.cx[k] === '' || q.cx[k] == null) f.push('Caixas de sapata · ' + l); });
-  q.veic.forEach((v, i) => { if (i === 0 || qdVeicUsado(v)) { if (!v.modelo.trim()) f.push(`Veículo ${i + 1} · modelo`); if (!v.placa.trim()) f.push(`Veículo ${i + 1} · placa`); if (!String(v.km).trim()) f.push(`Veículo ${i + 1} · KM`); if (!v.comb) f.push(`Veículo ${i + 1} · combustível`); } });
+  q.veic.forEach((v, i) => { if (i === 0 || qdVeicUsado(v)) { if (!v.modelo.trim()) f.push(`Veículo ${i + 1} · modelo`); if (!v.placa.trim()) f.push(`Veículo ${i + 1} · placa`); if (!String(v.km).trim()) f.push(`Veículo ${i + 1} · KM`); if (!v.comb) f.push(`Veículo ${i + 1} · combustível`); if (saldoNum(v.saldo) == null) f.push(`Veículo ${i + 1} · saldo do cartão`); } });
   return f;
 }
 async function qdCarregar(forca) {
@@ -2222,6 +2230,15 @@ function qdSalvar(d, t) {                      // grava 1,2 s depois da última 
   const st = $('qd-status'); if (st) st.innerHTML = qdStatus(q);
 }
 const qdStatus = q => { const f = qdFaltas(q); return f.length ? `<span class="tag warn">⚠ faltam ${f.length}</span>` : '<span class="tag ok">✓ completo</span>'; };
+function qdAntVeic(ant) {                     // v2.73: o líder que recebe vê como o turno anterior deixou cada veículo
+  const vs = (ant?.dados?.veic || []).map((v, i) => ({ v, i })).filter(({ v, i }) => i === 0 ? qdVeicUsado(v) : qdVeicUsado(v));
+  if (!vs.length) return '';
+  const quando = `${dataBR(deISO(ant.data))} · turno ${esc(ant.turno)}`;
+  return `<div class="qd-ant"><b>Como o turno anterior deixou</b> <span class="small muted">(${quando})</span>
+    ${vs.map(({ v, i }) => `<div class="qd-ant-v"><span>🚙 <b>${esc(v.modelo || 'Veículo ' + (i + 1))}</b> ${esc((v.placa || '').toUpperCase())}${v.km ? ` · KM <b>${esc(v.km)}</b>` : ''}</span>
+      ${v.comb ? gaugeComb(v.comb, 80) : '<span class="small muted">combustível não informado</span>'}
+      <span>Saldo do cartão: <b class="${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${saldoTxt(v.saldo)}</b>${saldoBaixo(v.saldo) ? ' <span class="tag bad">abaixo de R$ 1.000</span>' : ''}</span></div>`).join('')}</div>`;
+}
 function cardQuadro(tt) {
   const d = dataOp(), q = qdDados(d, tt), ant = qdAnterior(d, tt);
   const ckRow = ([k, l]) => `<div class="qd-ck"><span>${l}</span><span class="chips"><button class="chip ${q.ck[k] === 'sim' ? 'on' : ''}" data-act="qd-ck" data-k="${k}" data-v="sim">Sim</button><button class="chip ${q.ck[k] === 'nao' ? 'on' : ''}" data-act="qd-ck" data-k="${k}" data-v="nao">Não</button></span></div>`;
@@ -2231,15 +2248,17 @@ function cardQuadro(tt) {
       <label class="campo">Placa<input data-qd="veic.${i}.placa" value="${esc(v.placa)}" placeholder="ex.: UBP3E76"></label>
       <label class="campo">KM<input data-qd="veic.${i}.km" value="${esc(v.km)}" inputmode="numeric" placeholder="${kmAnt ? 'último: ' + esc(kmAnt) : ''}"></label></div>
       <div class="qd-comb"><label class="campo">Combustível<select data-qd="veic.${i}.comb"><option value="">Selecione</option>${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(v.comb || '') === String(n) ? 'selected' : ''}>${n}/8${n === 8 ? ' (cheio)' : n === 4 ? ' (meio tanque)' : ''}</option>`).join('')}</select></label>
-        <div class="qd-gauge" id="qd-gauge-${i}">${gaugeComb(v.comb)}</div></div>
-      <label class="campo">Observações<input data-qd="veic.${i}.obs" value="${esc(v.obs)}" placeholder="ex.: saldo do cartão R$ 4.059,06"></label></fieldset>`; };
+        <div class="qd-gauge" id="qd-gauge-${i}">${gaugeComb(v.comb)}</div>
+        <label class="campo">Saldo do cartão (R$)<input data-qd="veic.${i}.saldo" id="qd-saldo-${i}" class="${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}" value="${esc(v.saldo || '')}" inputmode="decimal" placeholder="ex.: 4.059,06"></label></div>
+      <p class="small saldo-baixo" id="qd-saldo-av-${i}" style="margin:-4px 0 8px" ${saldoBaixo(v.saldo) ? '' : 'hidden'}>⚠ Saldo abaixo de R$ 1.000,00</p>
+      <label class="campo">Observações<input data-qd="veic.${i}.obs" value="${esc(v.obs)}" placeholder="ex.: pneu dianteiro baixo"></label></fieldset>`; };
   return `<div class="card quadro-turno"><h2>📋 Quadro do turno <span class="dir" id="qd-status">${qdStatus(q)}</span></h2>
     <p class="small muted" style="margin:0 0 8px">${dataBR(deISO(d))} · turno ${tt} · ${esc(liderDe(tt))}. Preenchimento obrigatório: o fechamento do turno só é enviado com o quadro completo. Fica salvo sozinho.</p>
     ${QD.sql ? '' : '<p class="nota">Para o quadro ficar salvo na nuvem (e o próximo turno ver), rode o <b>43-quadro-turno.sql</b> no Supabase. Até lá fica só neste aparelho.</p>'}
     <h3 class="qd-sub">Checklist</h3>${QD_CK.map(ckRow).join('')}
     <h3 class="qd-sub">Quantidade de sapatas no pátio <span class="small muted">(caixas)</span></h3>
     <div class="linha-campos">${QD_CX.map(([k, l]) => `<label class="campo">${l}<input data-qd="cx.${k}" value="${esc(q.cx[k] ?? '')}" inputmode="numeric" placeholder="0"></label>`).join('')}</div>
-    <h3 class="qd-sub">Veículos</h3>${q.veic.map(veic).join('')}
+    <h3 class="qd-sub">Veículos</h3>${qdAntVeic(ant)}${q.veic.map(veic).join('')}
     <label class="campo">Observações<textarea data-qd="obs" rows="3" placeholder="ex.: sem energia do 2º pontilhão até 120; HFT 053473-1 trem I-11 medir friso / bandagem / altura do friso">${esc(q.obs)}</textarea></label>
     <label class="campo">⚠ Atenção<textarea data-qd="atencao" rows="2" placeholder="ex.: verificar a pressão dos pneus">${esc(q.atencao)}</textarea></label>
     <div class="acoes"><button class="btn primary" data-act="qd-print">📸 Enviar fechamento do turno (composições + quadro)</button></div></div><div style="height:12px"></div>`;
@@ -2250,7 +2269,7 @@ function qdPrintHtml(tt) {                     // versão estática do quadro pa
   return `<div class="card relatorio-print qd-print"><h2>📋 Quadro do turno <span class="dir">${dataBR(deISO(d))} · turno ${tt} · ${esc(liderDe(tt))}</span></h2>
     <table class="tabela compacta rel"><tbody>${QD_CK.map(([k, l]) => `<tr><td>${l}</td><td class="num">${sn(q.ck[k])}</td></tr>`).join('')}
     <tr><td>Sapatas no pátio (caixas)</td><td class="num">${QD_CX.map(([k, l]) => `${l} <b>${esc(q.cx[k] ?? '–')}</b>`).join(' · ')}</td></tr>
-    ${vs.map(v => `<tr><td>🚙 <b>${esc(v.modelo)}</b> ${esc((v.placa || '').toUpperCase())}</td><td class="num">KM <b>${esc(v.km)}</b>${v.comb ? `<div style="display:flex;justify-content:flex-end;margin-top:4px">${gaugeComb(v.comb, 90)}</div>` : ''}${v.obs ? '<br><span class="small">' + esc(v.obs) + '</span>' : ''}</td></tr>`).join('')}</tbody></table>
+    ${vs.map(v => `<tr><td>🚙 <b>${esc(v.modelo)}</b> ${esc((v.placa || '').toUpperCase())}</td><td class="num">KM <b>${esc(v.km)}</b> · Saldo <b class="${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${saldoTxt(v.saldo)}</b>${v.comb ? `<div style="display:flex;justify-content:flex-end;margin-top:4px">${gaugeComb(v.comb, 90)}</div>` : ''}${v.obs ? '<br><span class="small">' + esc(v.obs) + '</span>' : ''}</td></tr>`).join('')}</tbody></table>
     ${q.obs.trim() ? `<p class="qd-obs"><b>Observações:</b> ${esc(q.obs.trim())}</p>` : ''}
     ${q.atencao.trim() ? `<p class="qd-aten"><b>⚠ Atenção:</b> ${esc(q.atencao.trim())}</p>` : ''}
     <p class="small muted" style="margin:8px 0 0">Revistamento ZTO · ${dataBR(new Date())} ${agora()}</p></div>`;
@@ -2290,6 +2309,8 @@ function supTurno() {
   return `<div class="faixa-turno"><h2>Turno ${tt}${servicoDe(tt) ? ' · ' + rotServico(servicoDe(tt)) : ''} · ${esc(liderDe(tt))}</h2><span class="muted">${dataBR(deISO(dataOp()))}/${dataOp().slice(0, 4)} · ${ativos(tt).length} técnicos em ${EQ(tt).length} equipes${S.backup ? ' · backup: ' + esc(S.backup) : ''}</span></div>
   ${alcBlocoTurno(meus)}
   ${!validadoresDe(tt).length ? `<div class="alerta"><span>⚠ <b>Turno ${tt} sem validador técnico.</b> Os apontamentos ficam aguardando validação. Peça ao programador para cadastrar uma cobertura em Cadastros.</span></div>` : ''}
+  ${(() => { const ant = qdAnterior(dataOp(), tt), l = (ant?.dados?.veic || []).filter(v => saldoBaixo(v.saldo));   // v2.73: saldo baixo deixado pelo turno anterior
+    return l.length ? `<div class="alerta"><span>⛽ <b>Cartão de combustível com saldo abaixo de R$ 1.000</b> (turno ${esc(ant.turno)} de ${dataBR(deISO(ant.data))}): ${l.map(v => `${esc(v.modelo || 'veículo')} ${esc((v.placa || '').toUpperCase())} <b class="saldo-baixo">${saldoTxt(v.saldo)}</b>`).join(' · ')}</span></div>` : ''; })()}
   ${(() => { const n = qdFaltas(qdDados(dataOp(), tt)).length; return n ? `<p class="nota">📋 O <b>quadro do turno</b> ainda tem ${n} campo(s) obrigatório(s) sem preencher. Ele vai junto com o fechamento do turno.</p>` : ''; })()}
   ${!S.eqSalvo[tt] ? `<p class="nota">As equipes de hoje ainda não foram confirmadas. <button class="btn sm" data-act="aba" data-v="equipes">Montar equipes →</button></p>` : ''}
   <div class="retro-barra"><button class="btn" data-act="retro">📝 Lançar apontamento retroativo</button><span class="small muted">Para o vagão que o mecânico não conseguiu registrar na hora.</span></div>
@@ -7078,7 +7099,8 @@ document.addEventListener('input', e => {
   if (e.target.id === 'hvg-q') { HVG.q = e.target.value; return; }
   if (e.target.id === 'colab-q') { S.colabQ = e.target.value; const tb = $('colab-corpo'), t = (tb?.dataset.turnos || '').split(''); if (tb) { tb.innerHTML = colabLinhas(t); $('colab-n').textContent = colabContagem(t); } return; }
   if (e.target.dataset?.qd) { const q = qdDados(dataOp(), T()), p = e.target.dataset.qd.split('.'); let o = q; p.slice(0, -1).forEach(k => o = o[k]);
-    o[p[p.length - 1]] = /\.(km)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value;
+    o[p[p.length - 1]] = /\.(km|saldo)$|^cx\./.test(e.target.dataset.qd) ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value;
+    if (/\.saldo$/.test(e.target.dataset.qd)) { const b = saldoBaixo(e.target.value); e.target.classList.toggle('saldo-baixo', b); const av = $('qd-saldo-av-' + p[1]); if (av) av.hidden = !b; }
     if (/\.comb$/.test(e.target.dataset.qd)) { const g = $('qd-gauge-' + p[1]); if (g) g.innerHTML = gaugeComb(e.target.value); }
     qdSalvar(dataOp(), T()); return; }
   if (e.target.dataset?.af) { ALC.form[e.target.dataset.af] = e.target.value; const b = $('alc-salvar'); if (b) b.disabled = !alcFormOk() || ALC.salvando; return; }
