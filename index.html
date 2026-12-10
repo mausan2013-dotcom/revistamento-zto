@@ -726,7 +726,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.68';
+const VERSAO = '2.69';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1016,7 +1016,16 @@ let PDEDM = { k: null, m: new Map() };
 const dedMapa = () => { const k = PDED.em + '|' + PDED.lista.length;
   if (PDEDM.k !== k) { const m = new Map(); PDED.lista.slice().sort((a, b) => String(a.quando).localeCompare(String(b.quando))).forEach(r => m.set(r.vagao + '|' + r.plano, r)); PDEDM = { k, m }; }
   return PDEDM.m; };
-const dedDe = (cod, plano) => dedMapa().get(cod + '|' + plano) || null;
+// v2.69: a marcação do técnico de planos vale para o trem em que foi feita. Se o vagão entra num trem novo
+// (criado depois da marcação), o plano volta a ficar pendente para as equipes e para o técnico de planos.
+let ULTT = { ref: null, n: -1, m: new Map() };
+const ultTremVag = cod => { if (ULTT.ref !== DB.trens || ULTT.n !== DB.trens.length) { const m = new Map();
+    DB.trens.forEach(t => { const ms = Date.parse(t.criadoEm) || 0; t.vagoes.forEach(c => { const u = m.get(c); if (!u || ms > u.ms) m.set(c, { id: t.id, ms }); }); });
+    ULTT = { ref: DB.trens, n: DB.trens.length, m }; }
+  return ULTT.m.get(cod) || null; };
+const dedDe = (cod, plano) => { const r = dedMapa().get(cod + '|' + plano); if (!r) return null;
+  const u = ultTremVag(cod); if (!u || (r.trem_id && r.trem_id === u.id)) return r;
+  return u.ms > (Date.parse(r.quando) || 0) ? null : r; };
 const ehPla = () => DB.me?.perfil === 'tec_planos';
 const planosPendTodos = cod => PEND.mapa[cod] || [];
 const planosPend = cod => planosPendTodos(cod).filter(x => !dedDe(cod, x.plano)?.realizado);
