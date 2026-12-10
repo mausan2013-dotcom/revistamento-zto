@@ -225,6 +225,7 @@ label.campo textarea { min-height: 120px; font-family: ui-monospace, Menlo, mono
 .ded-fotos label.btn { position: relative; overflow: hidden; }
 .ded-fotos input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .ded-trem { margin: 0 0 10px; }
+.ded-cam > .cam-ret { flex: 1; min-width: 240px; }
 .ded-trem-cab { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; cursor: pointer; color: var(--ink); font: inherit; }
 .secao { font-size: 13px; font-weight: 800; color: var(--title); text-transform: uppercase; letter-spacing: .5px; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .grade-sap { display: grid; grid-template-columns: 28px repeat(4, 1fr); gap: 6px; align-items: center; margin-bottom: 4px; }
@@ -725,7 +726,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.67';
+const VERSAO = '2.68';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -2654,6 +2655,12 @@ async function carregarChegando() {
   PDV.carregando = false; render();
 }
 const podeDed = () => ehPla() || ehProg();
+// v2.68: o técnico de planos é do turno ADM (seg a sex, 7h às 17h; sexta até 16h), horário de Brasília. Fora dele,
+// planos e câmeras seguem só com os técnicos revisores (que, de qualquer forma, sempre veem o que ainda está pendente).
+const horaSP = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); return { dia: d.getDay(), h: d.getHours() + d.getMinutes() / 60 }; };
+const emAdm = () => { const { dia, h } = horaSP(); return dia >= 1 && dia <= 5 && h >= 7 && h < (dia === 5 ? 16 : 17); };
+// câmeras do vagão para o técnico de planos: sem retorno, ou com retorno dado por um técnico de planos
+const camPla = (t, pos) => camDe(t, pos).filter(a => !a.retorno || C(a.retorno_por).perfil === 'tec_planos');
 const priOrd = p => /alt|urg|1/i.test(p || '') ? 0 : /m[eé]d|2/i.test(p || '') ? 1 : p ? 2 : 3;
 const tagPri = p => p ? `<span class="tag ${priOrd(p) === 0 ? 'bad' : 'neu'}">prioridade ${esc(p)}</span>` : '';
 const quandoCurto = q => q ? dataBR(new Date(q)) + ' ' + horaDe(q) : '';
@@ -2663,7 +2670,9 @@ const tipoPlano = nome => (TIPOS_PLANO.find(([, re]) => re.test(nome || '')) || 
 const chaveDed = (vag, pl) => 'k' + [...(vag + '|' + pl)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36).replace('-', 'm');
 S.dedFotos = {}; S.dedObs = {}; S.dedFech = {};
 function linhaDed(it) {
-  const k = chaveDed(it.vag, it.plano), d = dedDe(it.vag, it.plano), eq = it.ex, edit = S.dedEdit === k, pode = podeDed() && S.papel !== 'esp';
+  if (it.cam) { const a = it.cam, r = a.retorno && CAM_RET[a.retorno];
+    return `<div class="ded-linha ded-cam">${podeDed() && S.papel !== 'esp' ? camRetorno(a) : `<span>📷 <b>${esc(a.descricao)}</b><br>${r ? `<span class="tag ${r[1]}">${r[0]}</span>` : '<span class="tag warn">Sem retorno</span>'}</span>`}</div>`; }
+  const k = chaveDed(it.vag, it.plano), d = dedDe(it.vag, it.plano), eq = it.ex, edit = S.dedEdit === k, pode = podeDed() && S.papel !== 'esp' && !it.cheg;
   const fotosD = fotosDe(d?.foto_url), novas = S.dedFotos[k] || [];
   const st = d ? `<span class="tag ${d.realizado ? 'ok' : 'bad'}">${d.realizado ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc(C(d.por).nome.split(' ').slice(0, 2).join(' '))} · ${quandoCurto(d.quando)}</span>${d.obs ? `<br><span class="small">💬 ${esc(d.obs)}</span>` : ''}${btnFotos({ fotos: fotosD }, '📷 Ver foto')}`
     : eq ? `<span class="tag ${eq.ok ? 'ok' : 'bad'}">Equipe da revista: ${eq.ok ? '✓ Realizado' : '✗ Não realizado'}</span> <span class="small muted">${esc((eq.por || '').split(' ').slice(0, 2).join(' '))}</span>`
@@ -2673,33 +2682,36 @@ function linhaDed(it) {
       <span class="ded-fotos">${novas.length < MAX_FOTOS ? `<label class="btn sm"><input type="file" accept="image/*" capture="environment" data-act="ded-foto" data-k="${k}">📷 Foto</label><label class="btn sm"><input type="file" accept="image/*" multiple data-act="ded-foto" data-k="${k}">🖼 Galeria</label>` : ''}${novas.length ? `<span class="tag info">${novas.length} foto(s) nova(s)</span><button class="btn sm" data-act="ded-foto-limpar" data-v="${k}" title="Tirar as fotos novas">✕</button>` : ''}${edit && fotosD.length && !novas.length ? `<span class="small muted">${fotosD.length} foto(s) já enviada(s) continuam</span>` : ''}</span>
       <button class="btn sm ok" data-act="ded-marcar" data-ok="1" ${dt}>✓ Realizado</button>
       <button class="btn sm" data-act="ded-marcar" data-ok="0" ${dt}>✗ Não realizado</button>${edit ? '<button class="btn sm" data-act="ded-mudar" data-v="">Cancelar</button>' : ''}</div>`
-    : pode ? `<button class="btn sm" data-act="ded-mudar" data-v="${k}">Mudar / foto</button>` : '';
+    : pode ? `<button class="btn sm" data-act="ded-mudar" data-v="${k}">Mudar / foto</button>` : it.cheg && !d ? '<span class="small muted">marca quando o trem entrar em revista</span>' : '';
   return `<div class="ded-linha"><div><b>📋 ${esc(it.plano)}</b> ${tagPri(it.pri)}<br>${st}</div>${bts}</div>`;
 }
 function vistaPlanosDed() {
   if (!PDED.sql) return '<div class="card"><p class="nota" style="margin:0">Para usar esta tela, rode o <b>59-tecnico-planos.sql</b> e o <b>60-fotos-planos.sql</b> no Supabase.</p></div>';
   carregarChegando();
-  const ontem = isoData(new Date(Date.now() - 864e5)), feitoPend = S.dedSit !== 'todos', q = normCod(S.dedBusca || ''), tipoSel = S.dedTipo || 'todos';
-  const casa = (vag, plano) => (!feitoPend || !dedDe(vag, plano)?.realizado) && (!q || normCod(vag).includes(q));   // tudo menos o tipo (para contar os chips)
+  const feitoPend = S.dedSit !== 'todos', q = normCod(S.dedBusca || ''), tipoSel = S.dedTipo || 'todos';
+  // feito = o técnico de planos marcou Realizado ou a equipe da revista já respondeu Realizado no trem
+  const feito = x => x.cam ? !!x.cam.retorno : !!(dedDe(x.vag, x.plano)?.realizado || x.ex?.ok);
   const contTipo = {};
-  const conta = (vag, plano) => { if (!casa(vag, plano)) return false; const tp = tipoPlano(plano); contTipo[tp] = (contTipo[tp] || 0) + 1; return tipoSel === 'todos' || tp === tipoSel; };
-  // 1. no pátio: um vagão aparece uma vez, no trem mais recente
-  const patio = DB.trens.filter(t => t.status === 'andamento' || t.validacao?.status === 'pendente' || (t.dataISO >= ontem && t.status !== 'nao_revistado'))
+  const conta = x => { if ((feitoPend && feito(x)) || (q && !normCod(x.vag).includes(q))) return false;   // tudo menos o tipo (para contar os chips)
+    const tp = x.cam ? 'Câmeras' : tipoPlano(x.plano); contTipo[tp] = (contTipo[tp] || 0) + 1; return tipoSel === 'todos' || tp === tipoSel; };
+  // 1. v2.68: só os trens EM REVISTA (de qualquer turno: o técnico de planos voa nas escalas); fechou o trem, sai daqui
+  const patio = DB.trens.filter(t => t.status === 'andamento')
     .sort((a, b) => b.dataISO.localeCompare(a.dataISO) || String(b.criadoEm).localeCompare(String(a.criadoEm)));
   const vistos = new Set(), grupos = [];
-  patio.forEach(t => { const its = [];
-    t.vagoes.forEach((c, i) => { if (vistos.has(c)) return; const p = i + 1, ex = (t.pexec || {})[p] || {};
-      const nomes = new Set([...planosPendTodos(c).map(x => x.plano), ...Object.keys(ex).filter(n => dedDe(c, n))]); if (!nomes.size) return;
+  patio.forEach(t => { const its = [], tremId = String(t.id).startsWith('demo-') ? '' : t.id;
+    t.vagoes.forEach((c, i) => { if (vistos.has(c)) return; const p = i + 1, ex = (t.pexec || {})[p] || {}, cams = camPla(t, p);
+      const nomes = new Set([...planosPendTodos(c).map(x => x.plano), ...Object.keys(ex).filter(n => dedDe(c, n))]); if (!nomes.size && !cams.length) return;
       vistos.add(c);
-      nomes.forEach(n => { if (conta(c, n)) its.push({ vag: c, plano: n, pri: planosPendTodos(c).find(x => x.plano === n)?.prioridade || '', p, tremId: String(t.id).startsWith('demo-') ? '' : t.id, ex: ex[n] }); }); });
-    if (its.length) grupos.push({ chave: 'p' + t.id, t, its: its.sort((a, b) => a.p - b.p || priOrd(a.pri) - priOrd(b.pri)) }); });
+      nomes.forEach(n => { const x = { vag: c, plano: n, pri: planosPendTodos(c).find(y => y.plano === n)?.prioridade || '', p, tremId, ex: ex[n] }; if (conta(x)) its.push(x); });
+      cams.forEach(a => { const x = { vag: c, plano: '📷 Câmeras', cam: a, pri: '', p, tremId }; if (conta(x)) its.push(x); }); });
+    if (its.length) grupos.push({ chave: 'p' + t.id, t, its: its.sort((a, b) => a.p - b.p || !!a.cam - !!b.cam || priOrd(a.pri) - priOrd(b.pri)) }); });
   // 2. chegando a ZTO (planilha com previsão), sem os que já estão no pátio
-  const chegF = PDV.rows.filter(r => !vistos.has(r.vagao) && conta(r.vagao, r.plano)).map(r => ({ vag: r.vagao, plano: r.plano, pri: r.prioridade || '', r }));
+  const chegF = PDV.rows.filter(r => !vistos.has(r.vagao)).map(r => ({ vag: r.vagao, plano: r.plano, pri: r.prioridade || '', r, cheg: true })).filter(conta);
   const gCheg = Object.entries(porChave(chegF, x => (x.r.trem || '–') + '|' + (x.r.previsao || ''))).sort((a, b) => String(a[1][0].r.previsao).localeCompare(String(b[1][0].r.previsao)))
     .map(([ch, its]) => ({ chave: 'c' + ch, its: its.sort((a, b) => (a.r.posicao || 0) - (b.r.posicao || 0)) }));
   // 3. indicadores do dia
   const hoje = hojeISO(), deHoje = PDED.lista.filter(r => isoData(new Date(r.quando)) === hoje);
-  const falta = l => l.filter(x => !dedDe(x.vag, x.plano)?.realizado).length;
+  const falta = l => l.filter(x => !feito(x)).length;
   const nPatio = grupos.reduce((a, g) => a + falta(g.its), 0);
   const vagBloco = (its, cab) => Object.values(porChave(its, x => x.vag)).map(l => `<div class="ded-vag"><div class="ded-cab"><a href="#" data-act="ver-vagao" data-v="${esc(l[0].vag)}"><b>${esc(l[0].vag)}</b></a> <span class="small muted">${cab(l[0])}</span></div>${l.map(linhaDed).join('')}</div>`).join('');
   // trem que abre e fecha (começa aberto); com busca, abre sempre
@@ -2709,8 +2721,10 @@ function vistaPlanosDed() {
   const tipos = Object.entries(contTipo).sort((a, b) => b[1] - a[1]);
   if (tipoSel !== 'todos' && !contTipo[tipoSel]) tipos.push([tipoSel, 0]);
   const recentes = PDED.lista.slice().sort((a, b) => String(b.quando).localeCompare(String(a.quando))).slice(0, 25);
-  return `<p class="nota">Vagões com <b>plano especial pendente</b> na planilha do dia (${PEND.quando ? 'enviada ' + quandoCurto(PEND.quando) : 'ainda não enviada'}), agrupados por trem: primeiro os que estão <b>no pátio</b>, depois os que estão <b>chegando a ZTO</b>. Marque <b>Realizado</b> quando fizer a inspeção, com foto se puder: o aviso sai do vagão para as equipes da revista. <b>Não realizado</b> pede o motivo e mantém o aviso.</p>
-  <div class="kpis">${kpi('Pendentes no pátio', fmt(nPatio), grupos.length + ' trem(ns)')}${kpi('Chegando', fmt(falta(chegF)), gCheg.length + ' trem(ns) com previsão')}${kpi('Realizados hoje', fmt(deHoje.filter(r => r.realizado).length), 'pelos técnicos de planos')}${kpi('Não realizados hoje', fmt(deHoje.filter(r => !r.realizado).length), 'com motivo')}</div>
+  const adm = emAdm();
+  return `${ehPla() ? `<div class="${adm ? 'nota' : 'alerta'}" style="margin:0 0 10px"><span>🕖 <b>Turno ADM</b> · seg a sex, 7h às 17h (sexta até 16h). ${adm ? 'Você está no horário: atenda os planos e as câmeras dos trens em revista, de qualquer turno.' : '<b>Fora do horário ADM:</b> os planos e as câmeras seguem com os técnicos revisores do turno.'}</span></div>` : ''}
+  <p class="nota">Vagões com <b>plano especial pendente</b> (planilha ${PEND.quando ? 'enviada ' + quandoCurto(PEND.quando) : 'ainda não enviada'}) e com <b>apontamento do Portal de Câmeras</b> nos <b>trens em revista</b>, de qualquer turno. Quando o líder fecha o trem, ele sai desta lista. Marque <b>Realizado</b> (ou dê o retorno da câmera) quando fizer a inspeção: o item some da lista do técnico revisor. <b>Não realizado</b> pede o motivo e mantém o aviso. Os trens <b>chegando a ZTO</b> aparecem só para você se programar.</p>
+  <div class="kpis">${kpi('A fazer nos trens em revista', fmt(nPatio), grupos.length + ' trem(ns)')}${kpi('Chegando', fmt(falta(chegF)), gCheg.length + ' trem(ns) com previsão')}${kpi('Realizados hoje', fmt(deHoje.filter(r => r.realizado).length), 'pelos técnicos de planos')}${kpi('Não realizados hoje', fmt(deHoje.filter(r => !r.realizado).length), 'com motivo')}</div>
   <div class="card ded-filtros" data-sem-print>
     <label class="campo" style="margin:0 0 8px">Vagão<span class="busca-linha"><input id="ded-q" value="${esc(S.dedBusca || '')}" placeholder="nº do vagão (ex.: 840094 ou HPT 840094-6)" inputmode="search" autocomplete="off">
       ${S.dedBusca ? '<button class="btn sm" data-act="ded-busca-limpar">✕ Limpar</button>' : '<button class="btn sm primary" data-act="ded-buscar">🔍 Buscar</button>'}</span></label>
@@ -2718,9 +2732,9 @@ function vistaPlanosDed() {
     <div class="chips"><button class="chip ${tipoSel === 'todos' ? 'on' : ''}" data-act="ded-tipo" data-v="todos">Todos (${Object.values(contTipo).reduce((a, b) => a + b, 0)})</button>${tipos.map(([tp, n]) => `<button class="chip ${tp === tipoSel ? 'on' : ''}" data-act="ded-tipo" data-v="${esc(tp)}">${esc(tp)} (${n})</button>`).join('')}</div>
     <div class="chips" style="margin-top:8px"><button class="chip ${feitoPend ? 'on' : ''}" data-act="ded-sit" data-v="pend">Falta fazer</button><button class="chip ${feitoPend ? '' : 'on'}" data-act="ded-sit" data-v="todos">Todos, com os realizados</button>
       ${todasChaves.length && !q ? `<button class="chip" data-act="ded-trens" data-v="${algumAberto ? 'fechar' : 'abrir'}">${algumAberto ? '▸ Recolher os trens' : '▾ Abrir os trens'}</button>` : ''}</div></div>
-  <div class="card"><h2>🚆 No pátio <span class="dir">${grupos.length} trem(ns)</span></h2>
+  <div class="card"><h2>🚆 Trens em revista <span class="dir">${grupos.length} trem(ns)</span></h2>
     ${grupos.length ? grupos.map(g => bloco(g, 'Trem ' + esc(g.t.prefixo), `${diaRot(g.t.dataISO)} · turno ${g.t.turno} · ${esc(g.t.linha)} · ${g.t.status === 'andamento' ? 'em revista' : 'revistado'}`, x => 'posição ' + posF(g.t, x.p))).join('')
-      : `<p class="muted small" style="margin:0">${!PEND.carga ? 'A planilha de planos especiais ainda não foi enviada.' : q || tipoSel !== 'todos' ? 'Nenhum vagão do pátio neste filtro.' : 'Nenhum vagão com plano ' + (feitoPend ? 'pendente ' : '') + 'nos trens do pátio.'}</p>`}</div>
+      : `<p class="muted small" style="margin:0">${!PEND.carga && !Object.keys(CAMT.porTrem).length ? 'A planilha de planos especiais ainda não foi enviada.' : q || tipoSel !== 'todos' ? 'Nenhum vagão dos trens em revista neste filtro.' : 'Nenhum plano ' + (feitoPend ? 'pendente ' : '') + 'nem apontamento de câmera nos trens em revista.'}</p>`}</div>
   <div class="card"><h2>🛤 Chegando a ZTO <span class="dir">${PDV.carregando ? 'carregando…' : gCheg.length + ' trem(ns)'}</span></h2>
     ${PDV.erro ? `<p class="small" style="color:var(--bad);margin:0 0 8px">Não foi possível ler a planilha: ${esc(PDV.erro)}</p>` : ''}
     ${gCheg.length ? gCheg.map(g => { const r = g.its[0].r; return bloco(g, 'Trem ' + esc(r.trem || '–'), [r.previsao ? 'previsão ' + quandoCurto(r.previsao) : '', r.os ? 'OS ' + esc(r.os) : ''].filter(Boolean).join(' · '), x => [x.r.posicao != null ? 'posição ' + x.r.posicao : '', esc(x.r.local || '')].filter(Boolean).join(' · ')); }).join('')
@@ -2805,7 +2819,7 @@ function vistaApont() {
 // ---------- TÉCNICO ----------
 function atencaoFaixa(t, d) {
   const out = [];
-  for (let pos = d.ini; pos <= d.fim; pos++) { const rf = restrDe(t, pos), pp = planosPend(t.vagoes[pos - 1]), nn = notasPend(t.vagoes[pos - 1]), cc = camDe(t, pos); if (rf || pp.length || nn.length || cc.length) out.push({ pos, cod: t.vagoes[pos - 1], rf, pp, nn, cc, r: t.reg[pos] }); }
+  for (let pos = d.ini; pos <= d.fim; pos++) { const rf = restrDe(t, pos), pp = planosPend(t.vagoes[pos - 1]), nn = notasPend(t.vagoes[pos - 1]), cc = camTec(t, pos); if (rf || pp.length || nn.length || cc.length) out.push({ pos, cod: t.vagoes[pos - 1], rf, pp, nn, cc, r: t.reg[pos] }); }
   return out;
 }
 // faixa do técnico no trem: a primeira ainda aberta (a própria vem antes; depois as faixas extras recebidas de uma
@@ -2815,7 +2829,7 @@ const ehExtra = (t, d) => t.dist.findIndex(x => x.n === d.n) !== t.dist.indexOf(
 // linha de um vagão na lista do técnico (d = equipe dona da faixa); vagão feito por outra equipe mostra quem fez
 function itemVagao(t, pos, d, escolhido) {
   const r = t.reg[pos];
-    const rf = restrDe(t, pos), pp = planosPend(t.vagoes[pos - 1]), nn = notasPend(t.vagoes[pos - 1]), cc = camDe(t, pos), reg = r ? (r.st === 'ok' ? 'Registrado às ' + r.h : txtReg(r)) : '', outra = r && r.equipe != null && r.equipe !== d.n ? r.equipe : null;
+    const rf = restrDe(t, pos), pp = planosPend(t.vagoes[pos - 1]), nn = notasPend(t.vagoes[pos - 1]), cc = camTec(t, pos), reg = r ? (r.st === 'ok' ? 'Registrado às ' + r.h : txtReg(r)) : '', outra = r && r.equipe != null && r.equipe !== d.n ? r.equipe : null;
     const pex = (t.pexec || {})[pos] || {};
     const botoesPlano = pp.length && (!d.termino || escolhido) ? `<div class="pl-acoes">${pp.map(x => { const e = pex[x.plano]; return `<div class="pl-linha"><span>📋 ${esc(x.plano)}</span>
       <button class="btn sm ${e?.ok === true ? 'ok' : ''}" data-act="plano-exec" data-p="${pos}" data-plano="${esc(x.plano)}" data-v="1">✓ Realizado</button>
@@ -2879,7 +2893,7 @@ function tecMeu() {
   for (const pos of ordemFaixa(d)) {
     const r = t.reg[pos];
     if (S.tecFiltro === 'faltam' && r) continue;
-    if (S.tecFiltro === 'atencao' && !restrDe(t, pos) && !planosPend(t.vagoes[pos - 1]).length && !notasPend(t.vagoes[pos - 1]).length && !camDe(t, pos).length) continue;
+    if (S.tecFiltro === 'atencao' && !restrDe(t, pos) && !planosPend(t.vagoes[pos - 1]).length && !notasPend(t.vagoes[pos - 1]).length && !camTec(t, pos).length) continue;
     if (S.tecFiltro === 'feitos' && !r) continue;
     lista.push(itemVagao(t, pos, d, escolhido));
   }
@@ -2973,7 +2987,7 @@ function blocoArvore(M) {
     ${N.falha ? '<button class="btn" style="width:100%;margin-bottom:12px" data-act="add-falha">+ Adicionar falha</button>' : ''}`;
 }
 function modalVagao(M) {
-  const t = tremQualquer(M.tremId), rf = restrDe(t, M.pos), cab = (M.validando ? '<p class="nota" style="margin:0 0 8px">✏ Correção do validador técnico. O registro original fica guardado.</p>' : '') + `<div class="small muted">Trem ${esc(t.prefixo)} · ${t.posFicha ? 'posição ' + posF(t, M.pos) + ' da ficha' : 'vagão nº ' + M.pos + ' de ' + t.vagoes.length}</div><h3>${esc(t.vagoes[M.pos - 1])}</h3>${(d => !M.validando && !M.retro && d ? `<div class="alerta" style="margin-top:8px"><span>⚠ <b>Sua parte no trem ${esc(t.prefixo)} já foi encerrada às ${d.termino}.</b> Confira se este é o trem certo antes de salvar.</span></div>` : '')(parteEncerrada(t, M.pos))}${rf ? `<div class="alerta" style="margin-top:8px"><span>⚠ <b>Na ficha: ${esc(rf.motivo)}</b> (desde ${rf.data}). Se normalizou, marque “Normalizado dentro da ficha”.</span></div>` : ''}${planosPend(t.vagoes[M.pos - 1]).length ? `<div class="aviso-plano">📋 <span><b>Plano especial pendente:</b> ${planosPend(t.vagoes[M.pos - 1]).map(x => esc(x.plano) + (x.prioridade ? ` <span class="small">(prioridade ${esc(x.prioridade)})</span>` : '')).join(' · ')}<br><span class="small">Faça a inspeção do plano junto com a revista e registre na observação o que encontrou.</span></span></div>` : ''}${notasPend(t.vagoes[M.pos - 1]).length ? `<div class="aviso-plano">📝 <span><b>Nota(s) aberta(s) no SAP:</b>${podeSinNota(t) ? notasResumo(t, M.pos) : linhasNotas(notasPend(t.vagoes[M.pos - 1]), t, M.pos)}<br><span class="small">Confira o componente na revista. Se achar o defeito, registre no vagão.${podeSinNota(t) ? ' <b>Sinalize cada nota: sinalizar para fechamento ou continua aberta.</b> O bloco só finaliza com todas respondidas.' : ''}</span></span></div>` : ''}${camDe(t, M.pos).length ? `<div class="aviso-cam"><b>📷 Defeito apontado pelo Portal de Câmeras</b><span class="small">Confira na revista e dê o retorno. Se o defeito existir, registre também no vagão.</span>${camDe(t, M.pos).map(a => camRetorno(a, true)).join('')}</div>` : ''}` + (M.retro ? `<div class="nota retro-nota" style="margin:10px 0 0"><span>📝 <b>Lançamento retroativo</b> · Equipe ${esc(donoPos(t, M.pos)?.n ?? '–')}. Fica com o seu nome em “apontado por”.</span><label class="campo" style="margin:6px 0 0">Hora da revista<input type="time" id="hora-retro" value="${esc(M.hora || '')}"></label><button class="btn sm" data-act="retro-voltar">← Escolher outro vagão</button></div>${retroPlanos(t, M.pos)}` : '');
+  const t = tremQualquer(M.tremId), rf = restrDe(t, M.pos), cab = (M.validando ? '<p class="nota" style="margin:0 0 8px">✏ Correção do validador técnico. O registro original fica guardado.</p>' : '') + `<div class="small muted">Trem ${esc(t.prefixo)} · ${t.posFicha ? 'posição ' + posF(t, M.pos) + ' da ficha' : 'vagão nº ' + M.pos + ' de ' + t.vagoes.length}</div><h3>${esc(t.vagoes[M.pos - 1])}</h3>${(d => !M.validando && !M.retro && d ? `<div class="alerta" style="margin-top:8px"><span>⚠ <b>Sua parte no trem ${esc(t.prefixo)} já foi encerrada às ${d.termino}.</b> Confira se este é o trem certo antes de salvar.</span></div>` : '')(parteEncerrada(t, M.pos))}${rf ? `<div class="alerta" style="margin-top:8px"><span>⚠ <b>Na ficha: ${esc(rf.motivo)}</b> (desde ${rf.data}). Se normalizou, marque “Normalizado dentro da ficha”.</span></div>` : ''}${planosPend(t.vagoes[M.pos - 1]).length ? `<div class="aviso-plano">📋 <span><b>Plano especial pendente:</b> ${planosPend(t.vagoes[M.pos - 1]).map(x => esc(x.plano) + (x.prioridade ? ` <span class="small">(prioridade ${esc(x.prioridade)})</span>` : '')).join(' · ')}<br><span class="small">Faça a inspeção do plano junto com a revista e registre na observação o que encontrou.</span></span></div>` : ''}${notasPend(t.vagoes[M.pos - 1]).length ? `<div class="aviso-plano">📝 <span><b>Nota(s) aberta(s) no SAP:</b>${podeSinNota(t) ? notasResumo(t, M.pos) : linhasNotas(notasPend(t.vagoes[M.pos - 1]), t, M.pos)}<br><span class="small">Confira o componente na revista. Se achar o defeito, registre no vagão.${podeSinNota(t) ? ' <b>Sinalize cada nota: sinalizar para fechamento ou continua aberta.</b> O bloco só finaliza com todas respondidas.' : ''}</span></span></div>` : ''}${camTec(t, M.pos).length ? `<div class="aviso-cam"><b>📷 Defeito apontado pelo Portal de Câmeras</b><span class="small">Confira na revista e dê o retorno. Se o defeito existir, registre também no vagão.</span>${camTec(t, M.pos).map(a => camRetorno(a, true)).join('')}</div>` : ''}` + (M.retro ? `<div class="nota retro-nota" style="margin:10px 0 0"><span>📝 <b>Lançamento retroativo</b> · Equipe ${esc(donoPos(t, M.pos)?.n ?? '–')}. Fica com o seu nome em “apontado por”.</span><label class="campo" style="margin:6px 0 0">Hora da revista<input type="time" id="hora-retro" value="${esc(M.hora || '')}"></label><button class="btn sm" data-act="retro-voltar">← Escolher outro vagão</button></div>${retroPlanos(t, M.pos)}` : '');
   if (!M.modo) return cab + `<div class="escolhas">
     <button class="btn ok big" data-act="salvar-ok">✓ Revistado, sem intervenção</button>
     <button class="btn big" style="color:var(--title);border-color:var(--title)" data-act="modo" data-v="int">🔧 Troca de material / ocorrência</button>
@@ -5993,7 +6007,7 @@ document.addEventListener('drop', e => { if (!camNoForm() || !e.target.closest?.
 // ---------- técnico revisor: apontamentos das câmeras ligados aos trens em revista / em validação ----------
 const CAMT = { porTrem: {}, em: 0, falhou: 0 };
 async function carregarCamTec() {
-  if (DEMO || OFFLINE || ehCam() || ehVis() || ehPla() || Date.now() - CAMT.falhou < 10 * 60e3) return;
+  if (DEMO || OFFLINE || ehCam() || ehVis() || Date.now() - CAMT.falhou < 10 * 60e3) return;
   const ids = DB.trens.filter(t => t.status === 'andamento' || t.validacao?.status === 'pendente').map(t => t.id).filter(id => !String(id).startsWith('demo-'));
   if (!ids.length) { CAMT.porTrem = {}; return; }
   try {
@@ -6009,6 +6023,8 @@ async function carregarCamTec() {
   } catch (e) { CAMT.falhou = Date.now(); }
 }
 const camDe = (t, pos) => (CAMT.porTrem[t.id] || []).filter(a => a.trem_pos === +pos);
+// v2.68: na lista do técnico revisor, some o que o técnico de planos já respondeu
+const camTec = (t, pos) => camDe(t, pos).filter(a => !(a.retorno && C(a.retorno_por).perfil === 'tec_planos'));
 const txtCam = l => l.map(a => a.descricao).join(' · ');
 // v1.92: apontamentos de câmeras do trem ainda sem retorno: travam o fechamento do líder e a conclusão da validação
 const camSemRetTrem = t => Object.values(CAMT.porTrem[t.id] || []).filter(a => !a.retorno && a.trem_pos).sort((a, b) => a.trem_pos - b.trem_pos);
