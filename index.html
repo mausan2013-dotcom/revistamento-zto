@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.81';
+const VERSAO = '2.82';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1923,7 +1923,7 @@ const ABAS = {
   pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camvgs', 'Câmeras: vagões reincidentes'], ['camtrem', 'Câmeras: trem sem inspeção']],
   vis: [['tv', 'Modo TV'], ['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos']],
   cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camvgs', 'Vagões reincidentes'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
-  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camvgs', 'Vagões reincidentes'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas']],
+  camsup: [['camnovo', 'Novo apontamento'], ['camhist', 'Ocorrências da equipe'], ['cammeus', 'Minhas ocorrências'], ['camdash', 'Dashboard'], ['camvgs', 'Vagões reincidentes'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala e turmas'], ['cadastros', 'Cadastros das câmeras']],
   pla: [['planosded', 'Planos especiais'], ['histvg', 'Histórico do vagão']]
 };
 // apagar trem: programador, ou o líder (supervisor) nos trens do próprio turno
@@ -2476,11 +2476,15 @@ function tagStatus(x) {
   if (x.status === 'afastado') return `<span class="tag warn">Afastado</span><br><span class="small muted">${esc(x.afast_motivo || '')}${x.afast_retorno ? ' · volta ' + brISO(x.afast_retorno) : ''}</span>`;
   return `<span class="tag neu">Desligado</span><br><span class="small muted">${x.deslig_data ? 'em ' + brISO(x.deslig_data) : ''}</span>`;
 }
+// v2.82: o Supervisor de Câmeras tem os Cadastros só dos acessos das câmeras; ele mexe apenas nos assistentes
+const cadCam = () => S.papel === 'camsup';
+const daCamera = x => ['camera', 'camera_sup'].includes(x.perfil);
+const camPodeGerir = x => x.perfil === 'camera' && (!x.perfil_original || x.perfil_original === 'camera') && x.id !== DB.me.id;
 // v2.67: base de vagões atualizada com a Base_VGS (SAP, 09/12): 2.273 vagões sem empresa preenchidos e 858 empresas corrigidas.
 // v2.66: busca (nome, login, função, código) e filtro por perfil na tabela de colaboradores. A busca troca só o corpo da tabela, sem perder o foco.
 function colabLista(turnos) {
   const prog = ehProg() && S.papel === 'prog';
-  const base = DB.colab.filter(x => (prog || (x.perfil === 'tecnico' && turnos.includes(x.turno))) && (S.gestDeslig || x.status !== 'desligado'));
+  const base = DB.colab.filter(x => (cadCam() ? daCamera(x) : prog || (x.perfil === 'tecnico' && turnos.includes(x.turno))) && (S.gestDeslig || x.status !== 'desligado'));
   const q = semAcento((S.colabQ || '').trim()), pf = prog ? (S.colabPerfil || '') : '';
   const lista = base.filter(x => (!pf || x.perfil === pf) && (!q || q.split(/\s+/).every(w => semAcento([x.nome, x.login, x.funcao, x.codigo, x.curtoCalc].filter(Boolean).join(' ')).includes(w))))
     .sort((a, b) => (a.turno || 'Z').localeCompare(b.turno || 'Z') || ['ativo', 'afastado', 'desligado'].indexOf(a.status) - ['ativo', 'afastado', 'desligado'].indexOf(b.status) || a.nome.localeCompare(b.nome));
@@ -2489,6 +2493,9 @@ function colabLista(turnos) {
 function colabLinhas(turnos) {
   const { prog, lista } = colabLista(turnos);
   const btn = (acao, id, rot) => `<button class="btn sm" data-act="colab" data-acao="${acao}" data-id="${id}">${rot}</button>`;
+  if (cadCam()) return lista.length ? lista.map(x => `<tr><td><b>${esc(x.nome)}</b><br><span class="small muted">${esc(x.funcao)}</span></td><td>${x.turma ? 'Turma ' + x.turma : '–'}</td><td class="small">${esc(x.login)}${x.trocar_senha ? '<br><span class="muted">senha provisória</span>' : ''}</td><td>${tagStatus(x)}</td>
+      <td><div style="display:flex;gap:6px;flex-wrap:wrap">${x.id === DB.me.id ? '<span class="small muted">você</span>' : !camPodeGerir(x) ? '<span class="small muted">só o programador</span>' : (x.status === 'ativo' ? btn('afastar', x.id, 'Afastar') + btn('desligar', x.id, 'Desligar') : x.status === 'afastado' ? btn('reativar', x.id, 'Reativar') + btn('desligar', x.id, 'Desligar') : btn('reativar', x.id, 'Readmitir')) + (x.status !== 'desligado' ? btn('senha', x.id, '🔑 Nova senha') : '')}</div></td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted small">Nenhum colaborador com esse filtro.</td></tr>';
   if (!lista.length) return `<tr><td colspan="${prog ? 7 : 5}" class="muted small">Nenhum colaborador com esse filtro.</td></tr>`;
   return lista.map(x => `<tr><td><b>${esc(x.nome)}</b><br><span class="small muted">${esc(x.funcao)} · aparece como “${esc(x.curtoCalc)}”</span></td>${prog ? `<td>${PERFIS[x.perfil] || ''}${x.perfil_volta_em ? `<br><span class="small muted">temporário · volta a ${PERFIS[x.perfil_original] || '?'} em ${brISO(x.perfil_volta_em)}</span>` : ''}</td><td>${x.turma ? 'Turma ' + x.turma : x.turno || '–'}</td>` : ''}<td class="small">${esc(x.login)}${x.trocar_senha ? '<br><span class="muted">senha provisória</span>' : ''}</td><td>${tagStatus(x)}</td>
       <td>${equipeDe(x.id) ? 'Equipe ' + equipeDe(x.id) : '<span class="muted">–</span>'}</td>
@@ -2498,7 +2505,7 @@ function colabLinhas(turnos) {
 const colabContagem = (turnos) => { const { base, lista } = colabLista(turnos); return lista.length === base.length ? `${base.length} na lista` : `${lista.length} de ${base.length}`; };
 function tabelaColab(turnos) {
   const { prog, base } = colabLista(turnos);
-  const nDeslig = DB.colab.filter(x => (prog || turnos.includes(x.turno)) && x.status === 'desligado').length;
+  const nDeslig = DB.colab.filter(x => (cadCam() ? daCamera(x) : prog || turnos.includes(x.turno)) && x.status === 'desligado').length;
   const perfis = prog ? Object.keys(PERFIS).filter(p => base.some(x => x.perfil === p)) : [];
   if (S.colabPerfil && !perfis.includes(S.colabPerfil)) S.colabPerfil = '';
   return `<div class="acoes" style="margin:0 0 10px"><button class="btn sm primary" data-act="colab" data-acao="novo">+ Cadastrar colaborador</button>
@@ -2506,7 +2513,7 @@ function tabelaColab(turnos) {
     <div class="acoes" style="margin:0 0 8px;align-items:center"><input id="colab-q" type="search" value="${esc(S.colabQ || '')}" placeholder="🔍 Buscar por nome, login, função ou código" autocomplete="off" style="flex:1;min-width:220px;max-width:420px">
       <span class="small muted" id="colab-n">${colabContagem(turnos)}</span></div>
     ${perfis.length > 1 ? `<div class="acoes" style="margin:0 0 10px;flex-wrap:wrap"><button class="chip ${!S.colabPerfil ? 'on' : ''}" data-act="colab-perfil" data-p="">Todos (${base.length})</button>${perfis.map(p => `<button class="chip ${S.colabPerfil === p ? 'on' : ''}" data-act="colab-perfil" data-p="${p}">${PERFIS[p]} (${base.filter(x => x.perfil === p).length})</button>`).join('')}</div>` : ''}
-    <div class="rolagem"><table class="tabela"><thead><tr><th>Colaborador</th>${prog ? '<th>Perfil</th><th>Turno</th>' : ''}<th>Login</th><th>Situação</th><th>Equipe hoje</th><th>Ações</th></tr></thead><tbody id="colab-corpo" data-turnos="${turnos.join('')}">
+    <div class="rolagem"><table class="tabela"><thead><tr><th>Colaborador</th>${prog ? '<th>Perfil</th><th>Turno</th>' : ''}${cadCam() ? '<th>Turma</th>' : ''}<th>Login</th><th>Situação</th>${cadCam() ? '' : '<th>Equipe hoje</th>'}<th>Ações</th></tr></thead><tbody id="colab-corpo" data-turnos="${turnos.join('')}">
     ${colabLinhas(turnos)}
     </tbody></table></div>`;
 }
@@ -2516,6 +2523,12 @@ function supGestao() {
   return `<p class="nota">Cadastre quem entrou, afaste quem está de atestado, férias ou licença, e desligue quem saiu. Afastados e desligados não entram no app nem aparecem nas equipes. O histórico de cada pessoa continua guardado.</p>
   <div class="kpis"><div class="kpi"><div class="r">Ativos</div><div class="v">${n('ativo')}</div></div><div class="kpi"><div class="r">Afastados</div><div class="v">${n('afastado')}</div></div><div class="kpi"><div class="r">Líder</div><div class="v" style="font-size:18px;padding-top:6px">${esc(liderDe(tt))}</div></div></div>
   <div class="grid"><div class="card larga"><h2>Mecânicos do turno ${tt}</h2>${tabelaColab([tt])}</div>${cardLog(10)}</div>`;
+}
+function camGestao() {
+  const n = st => DB.colab.filter(x => x.perfil === 'camera' && x.status === st).length;
+  return `<p class="nota">Acessos do Portal de Câmeras: cadastre o assistente que entrou, gere nova senha, afaste ou desligue. Quem está afastado ou desligado não entra no app. A turma é definida na tela <b>Escala e turmas</b>.</p>
+  <div class="kpis">${kpi('Assistentes ativos', n('ativo'), '')}${kpi('Afastados', n('afastado'), '')}</div>
+  <div class="grid"><div class="card larga"><h2>Acessos das câmeras</h2>${tabelaColab([])}</div></div>`;
 }
 function modalMatCad() {
   return `<h3>Adicionar material</h3><p class="small muted">Aparece na lista do técnico ao registrar o vagão (até 5 minutos para chegar aos celulares abertos).</p>
@@ -2546,6 +2559,10 @@ function modalColab(M) {
   if (M.acao === 'senha') return cab + `<p>Gera uma nova senha provisória para <b>${esc(x.login)}</b>. A senha atual deixa de funcionar e o app pede uma senha nova no próximo acesso.</p>
     <button class="btn primary big" data-act="salvar-colab" ${M.ocupado ? 'disabled' : ''}>${M.ocupado ? 'Gerando…' : 'Gerar nova senha'}</button>`;
   const prog = ehProg() && S.papel === 'prog', turnos = prog ? 'ABCD'.split('') : [T()];
+  if (cadCam()) return `<h3>Cadastrar assistente de câmeras</h3><p class="small muted">Cria o login (nome.sobrenome) com uma senha provisória para entregar.</p>
+    <label class="campo">Nome completo<input id="c-nome" value="${esc(c.nome || '')}" placeholder="Ex.: João Vitor da Silva"></label>
+    <div class="linha-campos"><label class="campo">Como é chamado (opcional)<input id="c-curto" value="${esc(c.curto || '')}"></label><label class="campo">Matrícula (opcional)<input id="c-mat" value="${esc(c.mat || '')}"></label></div>
+    <button class="btn primary big" data-act="salvar-colab" ${M.ocupado ? 'disabled' : ''}>${M.ocupado ? 'Cadastrando…' : 'Cadastrar'}</button>`;
   return `<h3>Cadastrar colaborador</h3><p class="small muted">Cria o login (nome.sobrenome) com uma senha provisória para entregar.</p>
     <label class="campo">Nome completo<input id="c-nome" value="${esc(c.nome || '')}" placeholder="Ex.: João Vitor da Silva"></label>
     <div class="linha-campos"><label class="campo">Como é chamado (opcional)<input id="c-curto" value="${esc(c.curto || '')}" placeholder="Ex.: Ventura"></label><label class="campo">Matrícula (opcional)<input id="c-mat" value="${esc(c.mat || '')}"></label></div>
@@ -2564,17 +2581,30 @@ async function chamarFuncao(corpo) {
   if (data?.erro) throw new Error(data.erro);
   return data;
 }
+async function camSituacao(id, dados) {
+  try {
+    const r = await chamarFuncao({ acao: 'situacao', id, ...dados });
+    S.modal = null; await carregar(true).catch(() => {}); render();
+    toast(r.nome + (dados.status === 'ativo' ? ' ativo de novo' : dados.status === 'afastado' ? ' afastado' : ' desligado'));
+  } catch (e) { if (S.modal) { S.modal.ocupado = false; renderModal(); } toast('⚠ ' + e.message); }
+}
 async function salvarColab() {
   const M = S.modal, c = M.campos;
   if (M.acao === 'novo' || M.acao === 'senha') {
     M.ocupado = true; renderModal();
     try {
       const r = M.acao === 'novo'
-        ? await chamarFuncao({ acao: 'criar', nome: c.nome, curto: (c.curto || '').trim() || null, matricula: (c.mat || '').trim() || null, turno: c.turno || null, perfil: c.perfil || 'tecnico' })
+        ? await chamarFuncao({ acao: 'criar', nome: c.nome, curto: (c.curto || '').trim() || null, matricula: (c.mat || '').trim() || null, turno: cadCam() ? null : c.turno || null, perfil: cadCam() ? 'camera' : c.perfil || 'tecnico' })
         : await chamarFuncao({ acao: 'senha', id: M.id });
       S.modal = { tipo: 'colab', acao: 'credencial', cred: r, campos: {} };
       await carregar(true).catch(() => {}); render();
     } catch (e) { M.ocupado = false; renderModal(); toast('⚠ ' + e.message); }
+    return;
+  }
+  if (cadCam()) {                              // v2.82: nas câmeras quem grava é a função do servidor
+    if (M.ocupado) return;
+    M.ocupado = true;
+    await camSituacao(M.id, M.acao === 'afastar' ? { status: 'afastado', motivo: M.motivo, desde: c.desde || hojeISO(), retorno: c.retorno || null } : { status: 'desligado', data: c.data || hojeISO() });
     return;
   }
   const x = C(M.id), upd = d => { Object.assign(x, d); enviar({ tabela: 'colaboradores', acao: 'update', dados: d, filtro: [['id', 'eq', x.id]], desc: 'Cadastro de ' + x.nome }); };
@@ -6430,7 +6460,7 @@ const VIEWS = {
   pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camtrem: camTrem },
   vis: { tv: vistaTV, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, freio: vistaFreio, retidos: vistaRetidos },
   cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem },
-  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem },
+  camsup: { camnovo: camNovo, camhist: camHist, cammeus: camMeus, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem, cadastros: camGestao },
   pla: { planosded: vistaPlanosDed, histvg: vistaHistVagao }
 };
 
@@ -7029,6 +7059,7 @@ document.addEventListener('click', async e => {
     case 'colab': {
       const acao = el.dataset.acao, id = el.dataset.id || null;
       if (acao === 'reativar') {
+        if (cadCam()) { camSituacao(id, { status: 'ativo' }); return; }
         const x = C(id), era = x.status, d = { status: 'ativo', afast_motivo: null, afast_desde: null, afast_retorno: null, deslig_data: null };
         Object.assign(x, d); enviar({ tabela: 'colaboradores', acao: 'update', dados: d, filtro: [['id', 'eq', x.id]], desc: 'Cadastro de ' + x.nome });
         if (era === 'desligado') chamarFuncao({ acao: 'desbloquear', id: x.id }).catch(e => toast('⚠ Login não destravado: ' + e.message));
