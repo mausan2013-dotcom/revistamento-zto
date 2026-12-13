@@ -235,7 +235,7 @@ label.campo textarea { min-height: 120px; font-family: ui-monospace, Menlo, mono
 @keyframes tvpisca2 { 0%, 100% { background: #d93025; } 50% { background: #8c1010; } }
 .tv-alerta h2 { font-size: 54px; margin: 0; color: #fff; } .tv-alerta .tv-al { display: grid; grid-template-columns: 1fr auto; align-items: center; background: rgba(255,255,255,.14); border-radius: 14px; padding: 14px 22px; font-size: 24px; }
 .tv-alerta .tv-al b.pref { font-size: 60px; } .tv-alerta .tv-al .tv-min { font-size: 78px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.tv-veic { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; } .tv-veic .tv-card { display: flex; gap: 20px; align-items: center; }
+.tv-veic { display: flex; justify-content: center; } .tv-veic .tv-card { display: flex; gap: 40px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 30px 50px; }
 .tv-veic .sal { font-size: 46px; font-weight: 900; font-variant-numeric: tabular-nums; } .tv-veic .sal.saldo-baixo { color: var(--bad); }
 .tv-dupla { display: grid; grid-template-columns: 1fr 1.4fr; gap: 18px; align-items: start; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: var(--primary); color: var(--primary-ink); padding: 12px 18px; border-radius: var(--radius); font-weight: 700; z-index: 40; transition: transform .25s, opacity .25s; opacity: 0; pointer-events: none; max-width: calc(100% - 32px); }
@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.80';
+const VERSAO = '2.81';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1962,7 +1962,7 @@ function telaInicio() {
     return `<button class="mod-card" data-act="home-ir" data-v="${k}"><span class="mod-ic">${ic}</span><b>${esc(l)}</b><span class="small muted">${esc(dsc)}</span></button>`; }).join('');
   return `<div class="card"><h2 style="margin:0">Olá, ${esc(nome)}!</h2><p class="muted small" style="margin:4px 0 0">Escolha o módulo que deseja abrir.</p></div><div class="mod-grid">${cartoes}</div>`;
 }
-function render() {
+function render(auto) {
   if (!DB.me) return;
   if (TVCFG.on && !TV.ativo && DB.carregado && ['vis', 'prog'].includes(S.papel)) setTimeout(() => tvIniciar(false));   // v2.75: a TV volta sozinha
   virouODia();
@@ -1987,11 +1987,36 @@ function render() {
   // todos os perfis: lista suspensa (os avisos de pendência vão entre parênteses)
   const avisoAba = k => { const n = k === 'sugestoes' ? SUG.lista.filter(x => x.status === 'novo').length : k === 'tarefas' ? pendTec : k === 'validacao' ? nVal : k === 'planos' ? nPlan : k === 'turno' ? prontos : 0; return n ? ` (${n})` : ''; };
   const inicio = S.home && S.papel !== 'tec';
+  const pos = lerRolagem([S.papel, aba, inicio, S.valTrem || ''].join('|'));
   $('tabs').innerHTML = inicio ? '' : (S.papel !== 'tec' ? '<button class="btn sm inicio-bt" data-act="home-voltar">🏠 Início</button>' : '') + `<label class="aba-sel"><span>Tela</span><select data-act="aba-sel" aria-label="Escolher a tela">${ABAS[S.papel].map(([k, l]) => `<option value="${k}" ${k === aba ? 'selected' : ''}>${l}${avisoAba(k)}</option>`).join('')}</select></label>`;
   $('main').className = S.papel === 'tec' ? 'estreito' : ''; document.body.classList.toggle('so-leitura', S.papel === 'vis');
-  $('main').innerHTML = inicio ? telaInicio() : VIEWS[S.papel][aba]();
+  const html = inicio ? telaInicio() : VIEWS[S.papel][aba]();
+  // v2.81: na recarga automática, tela igual não é redesenhada (não mexe na rolagem nem no que está aberto)
+  if (auto === true && pos.mesma && html === $('main')._html) { indicador(); mostrarRejeitados(); return; }
+  $('main').innerHTML = $('main')._html = html;
   document.querySelectorAll('.rol-x').forEach(e => e.scrollLeft = e.scrollWidth);
-  arrumarGrid(); renderModal(); indicador(); mostrarRejeitados();
+  arrumarGrid(); renderModal(); voltarRolagem(pos); indicador(); mostrarRejeitados();
+}
+// v2.81: o app redesenha a tela inteira a cada atualização; aqui a posição de leitura é guardada e devolvida
+const ROLAVEIS = '.rolagem, .aten-lista, .retro-res';
+const lerInternas = raiz => [...raiz.querySelectorAll(ROLAVEIS)].map(e => [e.className, e.scrollTop, e.scrollLeft]);
+const voltarInternas = (raiz, l) => [...raiz.querySelectorAll(ROLAVEIS)].forEach((e, i) => { if (l[i] && l[i][0] === e.className) { e.scrollTop = l[i][1]; e.scrollLeft = l[i][2]; } });
+let TELA_ATUAL = null, ultimaRolagem = 0;
+addEventListener('scroll', () => ultimaRolagem = Date.now(), { capture: true, passive: true });
+function lerRolagem(chave) {
+  const mesma = chave === TELA_ATUAL, nova = TELA_ATUAL !== null && !mesma; TELA_ATUAL = chave;
+  if (!mesma) return { mesma, nova };
+  const topo = document.querySelector('header.top')?.offsetHeight || 0;
+  const a = [...$('main').querySelectorAll('[data-k]')].find(e => e.getBoundingClientRect().bottom > topo + 8);
+  return { mesma, nova, y: scrollY, k: a?.dataset.k, t: a?.getBoundingClientRect().top, int: lerInternas($('main')) };
+}
+function voltarRolagem(p) {
+  if (p.nova) { scrollTo(0, 0); return; }
+  if (!p.mesma) return;
+  voltarInternas($('main'), p.int);
+  const a = p.k && [...$('main').querySelectorAll('[data-k]')].find(e => e.dataset.k === p.k);
+  const y = a && p.y > 0 ? scrollY + a.getBoundingClientRect().top - p.t : p.y;
+  if (Math.abs(y - scrollY) > 1) scrollTo(0, y);
 }
 // em telas largas, completa cada linha da grade: os cartões da linha dividem as colunas que sobrariam vazias
 function arrumarGrid() {
@@ -2237,8 +2262,8 @@ function qdDados(d, t) {                       // o que está na tela: edição 
   // v2.74: o nível de combustível passa de um turno para o outro (o mesmo veículo pela placa, senão pela posição); o líder confere e ajusta
   const combAnt = (v, i) => { const pl = String(v.placa || '').trim().toUpperCase(), a = ant?.veic || []; if (!pl && !String(v.modelo || '').trim()) return '';   // veículo vazio não herda (senão viraria obrigatório)
     return (pl && a.find(x => String(x.placa || '').trim().toUpperCase() === pl) || a[i])?.comb || ''; };
-  if (s) { const q = QD.edit[k] = JSON.parse(JSON.stringify(s.dados)); (q.veic || []).forEach((v, i) => { if (!v.comb && v.combHerdado == null) { v.comb = combAnt(v, i); v.combHerdado = v.comb ? 1 : 0; } }); return q; }
-  return QD.edit[k] = { ck: {}, cx: {}, veic: [0, 1].map(i => { const v = { ...qdVeicVazio(), modelo: ant?.veic?.[i]?.modelo || '', placa: ant?.veic?.[i]?.placa || '' }; v.comb = combAnt(v, i); v.combHerdado = v.comb ? 1 : 0; return v; }), obs: '', atencao: ant?.atencao || '' };
+  if (s) { const q = QD.edit[k] = JSON.parse(JSON.stringify(s.dados)); q.veic = q.veic?.length ? q.veic.slice(0, 1) : [qdVeicVazio()]; q.veic.forEach((v, i) => { if (!v.comb && v.combHerdado == null) { v.comb = combAnt(v, i); v.combHerdado = v.comb ? 1 : 0; } }); return q; }
+  return QD.edit[k] = { ck: {}, cx: {}, veic: [0].map(i => { const v = { ...qdVeicVazio(), modelo: ant?.veic?.[i]?.modelo || '', placa: ant?.veic?.[i]?.placa || '' }; if (!v.modelo && !v.placa) v.modelo = 'S10'; v.comb = combAnt(v, i); v.combHerdado = v.comb ? 1 : 0; return v; }), obs: '', atencao: ant?.atencao || '' };
 }
 const qdAnterior = (d, t) => QD.l.filter(x => !(x.data === d && x.turno === t) && x.data <= d).sort((a, b) => b.data.localeCompare(a.data) || String(b.atualizado_em).localeCompare(String(a.atualizado_em)))[0];
 const qdVeicUsado = v => !!(v.modelo || v.placa || v.km || v.comb || v.saldo || v.obs);
@@ -2246,7 +2271,7 @@ function qdFaltas(q) {                         // campos obrigatórios: checklis
   const f = [];
   QD_CK.forEach(([k, l]) => { if (!q.ck[k]) f.push(l.replace('?', '')); });
   QD_CX.forEach(([k, l]) => { if (q.cx[k] === '' || q.cx[k] == null) f.push('Caixas de sapata · ' + l); });
-  q.veic.forEach((v, i) => { if (i === 0 || qdVeicUsado(v)) { if (!v.modelo.trim()) f.push(`Veículo ${i + 1} · modelo`); if (!v.placa.trim()) f.push(`Veículo ${i + 1} · placa`); if (!String(v.km).trim()) f.push(`Veículo ${i + 1} · KM`); if (!v.comb) f.push(`Veículo ${i + 1} · combustível`); if (saldoNum(v.saldo) == null) f.push(`Veículo ${i + 1} · saldo do cartão`); } });
+  q.veic.forEach((v, i) => { { if (!v.modelo.trim()) f.push(`Veículo · modelo`); if (!v.placa.trim()) f.push(`Veículo · placa`); if (!String(v.km).trim()) f.push(`Veículo · KM`); if (!v.comb) f.push(`Veículo · combustível`); if (saldoNum(v.saldo) == null) f.push(`Veículo · saldo do cartão`); } });
   return f;
 }
 async function qdCarregar(forca) {
@@ -2270,11 +2295,11 @@ function qdSalvar(d, t) {                      // grava 1,2 s depois da última 
 }
 const qdStatus = q => { const f = qdFaltas(q); return f.length ? `<span class="tag warn">⚠ faltam ${f.length}</span>` : '<span class="tag ok">✓ completo</span>'; };
 function qdAntVeic(ant) {                     // v2.73: o líder que recebe vê como o turno anterior deixou cada veículo
-  const vs = (ant?.dados?.veic || []).map((v, i) => ({ v, i })).filter(({ v, i }) => i === 0 ? qdVeicUsado(v) : qdVeicUsado(v));
+  const vs = (ant?.dados?.veic || []).slice(0, 1).map((v, i) => ({ v, i })).filter(({ v }) => qdVeicUsado(v));
   if (!vs.length) return '';
   const quando = `${dataBR(deISO(ant.data))} · turno ${esc(ant.turno)}`;
   return `<div class="qd-ant"><b>Como o turno anterior deixou</b> <span class="small muted">(${quando})</span>
-    ${vs.map(({ v, i }) => `<div class="qd-ant-v"><span>🚙 <b>${esc(v.modelo || 'Veículo ' + (i + 1))}</b> ${esc((v.placa || '').toUpperCase())}${v.km ? ` · KM <b>${esc(v.km)}</b>` : ''}</span>
+    ${vs.map(({ v, i }) => `<div class="qd-ant-v"><span>🚙 <b>${esc(v.modelo || 'Veículo')}</b> ${esc((v.placa || '').toUpperCase())}${v.km ? ` · KM <b>${esc(v.km)}</b>` : ''}</span>
       ${v.comb ? gaugeComb(v.comb, 80) : '<span class="small muted">combustível não informado</span>'}
       <span>Saldo do cartão: <b class="${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${saldoTxt(v.saldo)}</b>${saldoBaixo(v.saldo) ? ' <span class="tag bad">abaixo de R$ 1.000</span>' : ''}</span></div>`).join('')}</div>`;
 }
@@ -2282,7 +2307,7 @@ function cardQuadro(tt) {
   const d = dataOp(), q = qdDados(d, tt), ant = qdAnterior(d, tt);
   const ckRow = ([k, l]) => `<div class="qd-ck"><span>${l}</span><span class="chips"><button class="chip ${q.ck[k] === 'sim' ? 'on' : ''}" data-act="qd-ck" data-k="${k}" data-v="sim">Sim</button><button class="chip ${q.ck[k] === 'nao' ? 'on' : ''}" data-act="qd-ck" data-k="${k}" data-v="nao">Não</button></span></div>`;
   const veic = (v, i) => { const kmAnt = ant?.dados?.veic?.[i]?.km;
-    return `<fieldset class="qd-veic"><legend>Veículo ${i + 1}${i ? ' <span class="small muted">(se houver)</span>' : ''}</legend><div class="linha-campos">
+    return `<fieldset class="qd-veic"><legend>Veículo</legend><div class="linha-campos">
       <label class="campo">Modelo<input data-qd="veic.${i}.modelo" value="${esc(v.modelo)}" placeholder="ex.: S10"></label>
       <label class="campo">Placa<input data-qd="veic.${i}.placa" value="${esc(v.placa)}" placeholder="ex.: UBP3E76"></label>
       <label class="campo">KM<input data-qd="veic.${i}.km" value="${esc(v.km)}" inputmode="numeric" placeholder="${kmAnt ? 'último: ' + esc(kmAnt) : ''}"></label></div>
@@ -2297,14 +2322,14 @@ function cardQuadro(tt) {
     <h3 class="qd-sub">Checklist</h3>${QD_CK.map(ckRow).join('')}
     <h3 class="qd-sub">Quantidade de sapatas no pátio <span class="small muted">(caixas)</span></h3>
     <div class="linha-campos">${QD_CX.map(([k, l]) => `<label class="campo">${l}<input data-qd="cx.${k}" value="${esc(q.cx[k] ?? '')}" inputmode="numeric" placeholder="0"></label>`).join('')}</div>
-    <h3 class="qd-sub">Veículos</h3>${qdAntVeic(ant)}${q.veic.map(veic).join('')}
+    <h3 class="qd-sub">Veículo</h3>${qdAntVeic(ant)}${q.veic.map(veic).join('')}
     <label class="campo">Observações<textarea data-qd="obs" rows="3" placeholder="ex.: sem energia do 2º pontilhão até 120; HFT 053473-1 trem I-11 medir friso / bandagem / altura do friso">${esc(q.obs)}</textarea></label>
     <label class="campo">⚠ Atenção<textarea data-qd="atencao" rows="2" placeholder="ex.: verificar a pressão dos pneus">${esc(q.atencao)}</textarea></label>
     <div class="acoes"><button class="btn primary" data-act="qd-print">📸 Enviar fechamento do turno (composições + quadro)</button></div></div><div style="height:12px"></div>`;
 }
 function qdPrintHtml(tt) {                     // versão estática do quadro para a imagem do WhatsApp
   const d = dataOp(), q = qdDados(d, tt), sn = v => v === 'sim' ? '<b style="color:var(--ok)">✔ Sim</b>' : v === 'nao' ? '<b style="color:var(--bad)">✖ Não</b>' : '–';
-  const vs = q.veic.filter((v, i) => i === 0 || qdVeicUsado(v));
+  const vs = q.veic.slice(0, 1);
   return `<div class="card relatorio-print qd-print"><h2>📋 Quadro do turno <span class="dir">${dataBR(deISO(d))} · turno ${tt} · ${esc(liderDe(tt))}</span></h2>
     <table class="tabela compacta rel"><tbody>${QD_CK.map(([k, l]) => `<tr><td>${l}</td><td class="num">${sn(q.ck[k])}</td></tr>`).join('')}
     <tr><td>Sapatas no pátio (caixas)</td><td class="num">${QD_CX.map(([k, l]) => `${l} <b>${esc(q.cx[k] ?? '–')}</b>`).join(' · ')}</td></tr>
@@ -2348,7 +2373,7 @@ function supTurno() {
   return `<div class="faixa-turno"><h2>Turno ${tt}${servicoDe(tt) ? ' · ' + rotServico(servicoDe(tt)) : ''} · ${esc(liderDe(tt))}</h2><span class="muted">${dataBR(deISO(dataOp()))}/${dataOp().slice(0, 4)} · ${ativos(tt).length} técnicos em ${EQ(tt).length} equipes${S.backup ? ' · backup: ' + esc(S.backup) : ''}</span></div>
   ${alcBlocoTurno(meus)}
   ${!validadoresDe(tt).length ? `<div class="alerta"><span>⚠ <b>Turno ${tt} sem validador técnico.</b> Os apontamentos ficam aguardando validação. Peça ao programador para cadastrar uma cobertura em Cadastros.</span></div>` : ''}
-  ${(() => { const ant = qdAnterior(dataOp(), tt), l = (ant?.dados?.veic || []).filter(v => saldoBaixo(v.saldo));   // v2.73: saldo baixo deixado pelo turno anterior
+  ${(() => { const ant = qdAnterior(dataOp(), tt), l = (ant?.dados?.veic || []).slice(0, 1).filter(v => saldoBaixo(v.saldo));   // v2.73: saldo baixo deixado pelo turno anterior
     return l.length ? `<div class="alerta"><span>⛽ <b>Cartão de combustível com saldo abaixo de R$ 1.000</b> (turno ${esc(ant.turno)} de ${dataBR(deISO(ant.data))}): ${l.map(v => `${esc(v.modelo || 'veículo')} ${esc((v.placa || '').toUpperCase())} <b class="saldo-baixo">${saldoTxt(v.saldo)}</b>`).join(' · ')}</span></div>` : ''; })()}
   ${(() => { const n = qdFaltas(qdDados(dataOp(), tt)).length; return n ? `<p class="nota">📋 O <b>quadro do turno</b> ainda tem ${n} campo(s) obrigatório(s) sem preencher. Ele vai junto com o fechamento do turno.</p>` : ''; })()}
   ${!S.eqSalvo[tt] ? `<p class="nota">As equipes de hoje ainda não foram confirmadas. <button class="btn sm" data-act="aba" data-v="equipes">Montar equipes →</button></p>` : ''}
@@ -2692,7 +2717,7 @@ function valPlaHtml(t) {
       : pr ? `<span class="small"><b>Reprovar?</b> ${x.tipo === 'plano' ? 'O plano fica Não realizado e volta na próxima passagem do vagão.' : 'O apontamento sai deste trem e volta para a equipe na próxima passagem do vagão.'}</span><button class="btn sm nao" data-act="val-pla-rep-ok" ${dt}>⛔ Confirmar reprovação</button><button class="btn sm" data-act="val-pla-rep" data-v="">Cancelar</button>`
       : ed ? `<span class="small">Corrigir para:</span> ${opcoes.map(([v, lb]) => `<button class="btn sm" data-act="val-pla" ${dt} data-v="${v}">${lb}</button>`).join('')}<button class="btn sm" data-act="val-pla-ed" data-v="">Cancelar</button>`
       : `${x.val ? '' : `<button class="btn sm ok" data-act="val-pla" ${dt} data-v="">✓ Validar</button>`}<button class="btn sm" data-act="val-pla-ed" data-v="${k}">✏ Corrigir</button>${podeRep ? `<button class="btn sm nao" data-act="val-pla-rep" data-v="${k}">⛔ Reprovar</button>` : ''}`;
-    return `<div class="card ap ${x.val ? 'conferido' : ''}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+    return `<div class="card ap ${x.val ? 'conferido' : ''}" data-k="${k}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1;min-width:220px"><b style="color:var(--title)">${x.p ? 'Pos. ' + posF(t, x.p) + ' · ' : ''}${esc(x.vag)}</b> ${st}<br>${res}<br><span class="small muted">${x.tipo === 'plano' ? 'Técnico de planos' : x.rep ? 'Retorno das câmeras' : papelRet(x.a.retorno_por)} · ${quem}</span></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${bts}</div></div></div>`; };
   const card = (l, tit, txt) => { if (!l.length) return ''; const f = l.filter(x => !x.val).length;
@@ -2718,8 +2743,8 @@ function telaValidar(t) {
       planosSemResp(t, p).map(x => `<div class="val-plano"><span><span class="tag plano">📋 ${esc(x.plano)}</span> ${tagExec(null)} <span class="small muted">a equipe não respondeu${x.prioridade ? ' · prioridade ' + esc(x.prioridade) : ''}</span></span>
         <button class="btn sm" data-act="val-plano" data-id="${t.id}" data-p="${p}" data-plano="${esc(x.plano)}" data-v="1">✓ Realizado</button>
         <button class="btn sm" data-act="val-plano" data-id="${t.id}" data-p="${p}" data-plano="${esc(x.plano)}" data-v="0">✗ Não realizado</button></div>`).join('');
-    if (!r) return `<div class="card ap" style="margin:0"><b style="color:var(--title)">Pos. ${posF(t, p)} · ${esc(t.vagoes[p - 1])}</b> <span class="tag neu">Sem registro do vagão</span>${planosHtml}<br><span class="small muted">Equipe ${d.n} · ${esc(nomesEquipe(d.membros))}</span></div>`;
-    return `<div class="card ap ${r.val ? 'conferido' : ''}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+    if (!r) return `<div class="card ap" data-k="${t.id}:${p}" style="margin:0"><b style="color:var(--title)">Pos. ${posF(t, p)} · ${esc(t.vagoes[p - 1])}</b> <span class="tag neu">Sem registro do vagão</span>${planosHtml}<br><span class="small muted">Equipe ${d.n} · ${esc(nomesEquipe(d.membros))}</span></div>`;
+    return `<div class="card ap ${r.val ? 'conferido' : ''}" data-k="${t.id}:${p}" style="margin:0"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1;min-width:220px"><b style="color:var(--title)">Pos. ${posF(t, p)} · ${esc(t.vagoes[p - 1])}</b> ${r.st === 'ok' && temDefeito(r) ? '' : tagReg(r)}<br>
         <span class="small">${r.st === 'ok' ? (temDefeito(r) ? '<span class="tag warn">📝 Defeito</span> ' + esc(txtReg(r)) : '<span class="muted">vagão sem intervenção</span>') : esc(txtReg(r))}</span>${retDecHtml(t, p, r)}${planosHtml}${btnFotos(r, '📷 ver foto')}<br>
         <span class="small muted">Equipe ${d.n} · ${esc(nomesEquipe(d.membros))} · ${r.h}${rf ? ' · ficha: ' + esc(rf.motivo) : ''}</span>
@@ -3128,8 +3153,11 @@ function modalRetro(M) {
 function renderModal() {
   const M = S.modal;
   $('modal').hidden = !M;
-  if (!M) return;
+  if (!M) { $('sheet')._k = null; return; }
+  const sh = $('sheet'), chave = [M.tipo, M.tremId || M.id, M.pos, M.passo].join('|'), mesma = sh._k === chave, y = mesma ? sh.scrollTop : 0, int = mesma ? lerInternas(sh) : [];
+  sh._k = chave;
   $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, camvag: modalCamVag, matcad: modalMatCad, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
+  voltarInternas(sh, int); sh.scrollTop = y;
 }
 function blocoArvore(M) {
   if (!RECURSOS.arvoreFalhas) return '';
@@ -4074,7 +4102,7 @@ function progGeral() {
 // Tela cheia por cima do app, com relógio próprio: troca de indicador a cada N segundos com transição. Os dados vêm do
 // mesmo carregamento do app (DB.trens a cada 30 s e o histórico HIST); a recarga do app não reinicia a apresentação.
 // Fica ligado no aparelho (localStorage): depois de uma atualização do app, volta sozinho para a TV.
-const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão dos veículos'], ['freio', 'Freio isolado do mês'], ['retidos', 'VGs retidos'], ['planos', 'Planos especiais']];
+const TV_TELAS = [['agora', 'Trens em revista agora'], ['hoje', 'Resumo de hoje'], ['ader', 'Aderência do mês'], ['tempo', 'Tempo de revisão do mês'], ['dias', 'Trens por dia (14 dias)'], ['causas', 'Causas dos vagões não inspecionados'], ['comb', 'Combustível e cartão do veículo'], ['freio', 'Freio isolado do mês'], ['retidos', 'VGs retidos'], ['planos', 'Planos especiais']];
 const TVCFG = Object.assign({ on: false, seg: 15, telas: TV_TELAS.map(x => x[0]), som: true }, lsLer('rzto_tv', {}));
 TV_TELAS.forEach(([k]) => { if (!(TVCFG.vistas || []).includes(k) && !TVCFG.telas.includes(k)) TVCFG.telas.push(k); }); TVCFG.vistas = TV_TELAS.map(x => x[0]);   // tela nova entra ligada para quem já usava
 const TV = { ativo: false, i: 0, pausa: false, timer: null, relogio: null, lock: null, histEm: 0, alertados: new Set(), bipEm: 0, audio: null };
@@ -4159,14 +4187,13 @@ function tvTela(k) {
       ${l.slice(0, 4).map(t => `<div class="tv-al"><div><b class="pref">${esc(t.prefixo)}</b> <span>${esc(t.linha)} · turno ${t.turno} · líder ${esc((t.lider || '').split(' ')[0])}</span><br><span>entregue às ${t.inicio} · ${inspecionados(t)} de ${t.vagoes.length} vagões revistados</span></div><div class="tv-min" data-ini="${t.inicio}">${dur(difMin(t.inicio, agora()))}</div></div>`).join('')}</div>`;
   }
   if (k === 'comb') {
-    // último registro de cada veículo (pela placa) nos quadros do turno dos últimos 20 dias
-    const por = new Map(); [...QD.l].sort((a, b) => String(b.atualizado_em || b.data).localeCompare(String(a.atualizado_em || a.data))).forEach(q => (q.dados?.veic || []).forEach(v => {
-      const pl = String(v.placa || '').trim().toUpperCase(); if (pl && !por.has(pl) && (v.comb || v.saldo)) por.set(pl, { v, q }); }));
-    const l = [...por.values()].slice(0, 4);
-    return `<h2>⛽ Combustível e cartão dos veículos</h2><p class="tv-sub">como o último turno deixou cada veículo (quadro do turno) · saldo em vermelho abaixo de ${saldoTxt(SALDO_MIN)}</p>
-      ${l.length ? `<div class="tv-veic">${l.map(({ v, q }) => `<div class="tv-card"><div>${gaugeComb(v.comb, 220)}</div><div><b style="font-size:34px;color:var(--title)">${esc(v.modelo || 'Veículo')}</b><div style="font-size:22px" class="muted">${esc(String(v.placa).toUpperCase())}${v.km ? ' · KM ' + esc(v.km) : ''}</div>
+    // v2.81: um veículo só (S10): o quadro do turno mais recente que tem combustível ou saldo
+    const q = [...QD.l].sort((a, b) => String(b.atualizado_em || b.data).localeCompare(String(a.atualizado_em || a.data))).find(q => { const v = q.dados?.veic?.[0]; return v && (v.comb || v.saldo); });
+    const v = q?.dados.veic[0];
+    return `<h2>⛽ Combustível e cartão do veículo</h2><p class="tv-sub">como o último turno deixou o veículo (quadro do turno) · saldo em vermelho abaixo de ${saldoTxt(SALDO_MIN)}</p>
+      ${q ? `<div class="tv-veic"><div class="tv-card"><div>${gaugeComb(v.comb, 220)}</div><div><b style="font-size:34px;color:var(--title)">${esc(v.modelo || 'Veículo')}</b><div style="font-size:22px" class="muted">${esc(String(v.placa).toUpperCase())}${v.km ? ' · KM ' + esc(v.km) : ''}</div>
         <div class="muted" style="margin-top:10px;font-size:16px">SALDO DO CARTÃO</div><div class="sal ${saldoBaixo(v.saldo) ? 'saldo-baixo' : ''}">${v.saldo ? saldoTxt(v.saldo) : '–'}</div>${saldoBaixo(v.saldo) ? '<span class="tag bad" style="font-size:16px">abaixo de R$ 1.000</span>' : ''}
-        <div class="muted" style="font-size:15px;margin-top:8px">turno ${esc(q.turno)} · ${dataBR(deISO(q.data))}</div></div></div>`).join('')}</div>` : '<p style="font-size:26px" class="muted">Nenhum quadro do turno com combustível ou saldo nos últimos 20 dias.</p>'}`;
+        <div class="muted" style="font-size:15px;margin-top:8px">turno ${esc(q.turno)} · ${dataBR(deISO(q.data))}</div></div></div></div>` : '<p style="font-size:26px" class="muted">Nenhum quadro do turno com combustível ou saldo nos últimos 20 dias.</p>'}`;
   }
   if (k === 'freio' || k === 'retidos' || k === 'planos') {
     // as abas de freio e retidos usam os filtros da tela (F/S); a TV usa sempre o mês atual, todas as linhas e turnos, sem mexer no que o usuário escolheu
@@ -5082,7 +5109,7 @@ function vistaNotasFech() {
         ${(q => q ? `<button class="btn sm primary" data-act="nf-val-lote" style="margin-left:auto" title="Valida as notas aguardando do seu turno que estão na lista abaixo (respeita o filtro de turno e de datas)">✓ Validar as ${q} aguardando da lista</button>` : '')(lista.filter(x => nfAguardaVal(x) && nfPodeValidar(x)).length)}<button class="btn sm" data-act="exportar-nf" style="margin-left:${lista.some(x => nfAguardaVal(x) && nfPodeValidar(x)) ? '0' : 'auto'}">⬇ Excel (${fmt(n)})</button></div>
       <div class="chips" style="margin:0 0 8px"><span class="small muted" style="align-self:center">Tipo de nota:</span>${['', ...tiposNota].map(t => `<button class="chip ${tpL === t ? 'on' : ''}" data-act="nf-tpl" data-v="${esc(t)}">${t || 'Todos'}</button>`).join('')}</div>
       ${lista.length ? `<div class="rolagem alto"><table class="tabela"><thead><tr><th>Data</th><th>Trem</th><th>Vagão</th><th>Nota</th><th>Classificação</th><th>Sistema</th><th>Descrição</th><th>Turno</th><th>Dupla</th><th>Sinalização</th><th>Validação / SAP</th></tr></thead><tbody>
-      ${lista.slice(0, NF.ver).map(x => `<tr><td>${fmtDiaISO(x.data_trem)}</td><td>${esc(x.prefixo || '')}</td><td><b>${esc(x.vagao)}</b></td><td>${esc(x.nota)}<br><span class="small muted">${esc(x.tp_nota || '')} ${x.data_nota ? 'de ' + fmtDiaISO(x.data_nota) : ''}</span></td><td>${esc(x.grupo || '')}</td><td>${esc(x.sistema || sistemaNota(x.grupo))}</td>
+      ${lista.slice(0, NF.ver).map(x => `<tr data-k="nf${esc(x.id)}"><td>${fmtDiaISO(x.data_trem)}</td><td>${esc(x.prefixo || '')}</td><td><b>${esc(x.vagao)}</b></td><td>${esc(x.nota)}<br><span class="small muted">${esc(x.tp_nota || '')} ${x.data_nota ? 'de ' + fmtDiaISO(x.data_nota) : ''}</span></td><td>${esc(x.grupo || '')}</td><td>${esc(x.sistema || sistemaNota(x.grupo))}</td>
         <td class="small" style="min-width:200px">${esc(x.descricao || '')}</td><td>${esc(x.turno || '')}</td><td class="small">${esc(nfDupla(x))}</td><td>${x.fechar == null ? '<span class="tag">sem sinalização</span>' : tagNbx({ f: x.fechar, m: x.motivo_fechar })}${x.por ? `<br><span class="small muted">${esc(C(x.por).nome)}</span>` : ''}</td><td>${nfSapCel(x)}</td></tr>`).join('')}
       </tbody></table></div>${lista.length > NF.ver ? `<button class="btn sm" style="margin-top:8px" data-act="nf-mais">Mostrar mais (${lista.length - NF.ver})</button>` : ''}` : semDados}</div>
   </div>`;
@@ -6507,8 +6534,8 @@ async function atualizar(forcar) {
   if (!DB.me || !DB.carregado || document.hidden || OFFLINE) return;
   SERVICO = emServico();
   const ocupado = S.modal || FILA.length || enviando || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && $('main').contains(document.activeElement));
-  if (ocupado && !forcar) return;
-  try { await carregar(forcar); if (ehProg()) await carregarSug().catch(() => {}); semSinal = false; render(); } catch (e) { if (ehRede(e)) { semSinal = true; indicador(); } }
+  if ((ocupado || Date.now() - ultimaRolagem < 3000) && !forcar) return;
+  try { await carregar(forcar); if (ehProg()) await carregarSug().catch(() => {}); semSinal = false; render(!forcar); } catch (e) { if (ehRede(e)) { semSinal = true; indicador(); } }
 }
 const RECARGA_MS = 30e3;                                  // recarga leve (o app também atualiza ao voltar para a tela)
 setInterval(() => atualizar(false), RECARGA_MS);
