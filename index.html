@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.83';
+const VERSAO = '2.84';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -7362,7 +7362,7 @@ document.addEventListener('click', async e => {
       Object.assign(a, { retorno: v, retorno_obs: obs || null, status: 'retornado', retorno_em: new Date().toISOString(), retorno_por: DB.me.id, retorno_val: DB.me.perfil === 'especializado' ? 'ok' : null, retorno_antes: null });
       enviar({ acao: 'rpc', fn: 'cam_retorno', args: { p_id: id, p_retorno: v, p_obs: obs || null }, desc: 'Retorno ao Portal de Câmeras · ' + a.vagao });
       toast('Retorno enviado ao Portal de Câmeras: ' + CAM_RET[v][0]); render(); if (S.modal?.tipo === 'fechar') renderModal();
-      if (v === 'realizado' && S.papel === 'pla' && PMAT.sql && !S.modal) { const t = DB.trens.find(x => (CAMT.porTrem[x.id] || []).includes(a)); if (t && !pmatDe(t.id, a.vagao).length) abrirMatPlanos(t.id, a.vagao); }
+      if (v === 'realizado' && S.papel === 'pla' && PMAT.sql && !S.modal) { const t = DB.trens.find(x => (CAMT.porTrem[x.id] || []).includes(a)); const c = t && (t.vagoes[a.trem_pos - 1] || a.vagao); if (t && !pmatDe(t.id, c).length) abrirMatPlanos(t.id, c); }   // chave = código da ficha, como no resto
       return;
     }
     case 'notas-buscar': buscarNotas(); return;
