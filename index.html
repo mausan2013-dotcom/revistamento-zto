@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.82';
+const VERSAO = '2.83';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1066,6 +1066,31 @@ async function carregarDedicados(forcar) {
     Object.assign(PDED, { lista: rows, em: Date.now(), sql: true, maxId: Math.max(PDED.maxId, ...novos.map(r => r.id)), maxAt: novos.reduce((m, r) => r.atualizado_em && r.atualizado_em > m ? r.atualizado_em : m, PDED.maxAt), ...(cheio ? { cheioEm: Date.now() } : {}) });
     if (cheio || novos.length) dedGuardar();
   } catch (e) { if (/relation|does not exist|schema cache|PGRST205/i.test(String(e?.message || '') + (e?.code || ''))) Object.assign(PDED, { lista: [], sql: false, em: Date.now() }); }
+}
+// v2.83 (SQL 65): materiais usados pelos técnicos de planos, um registro por trem + vagão (mesmo formato de registros.materiais).
+// Fica fora de "registros" para nunca passar por cima do lançamento da equipe. Leitura completa a cada 6 h; no meio, só o que mudou.
+const PMAT = { m: new Map(), em: 0, cheioEm: 0, maxAt: '', sql: true };
+const pmatK = (trem, vag) => trem + '|' + vag;
+(lsLer('rzto_pmat', [])).forEach(r => PMAT.m.set(pmatK(r.trem_id, r.vagao), r));
+const pmatGuardar = () => { const d7 = new Date(Date.now() - 7 * 864e5).toISOString(); lsGravar('rzto_pmat', [...PMAT.m.values()].filter(r => String(r.quando) > d7)); };
+const pmatDe = (trem, vag) => PMAT.m.get(pmatK(trem, vag))?.materiais || [];
+const pmatDoTrem = id => [...PMAT.m.values()].filter(r => r.trem_id === id && r.materiais?.length);
+async function carregarMatPlanos() {
+  if (DEMO || OFFLINE || ehCam() || DB.me?.perfil === 'tecnico' || Date.now() - PMAT.em < (ehPla() || DB.me?.perfil === 'especializado' ? 60e3 : 5 * 60e3)) return;
+  try {
+    const cheio = !PMAT.maxAt || Date.now() - PMAT.cheioEm > 6 * 3600e3, desde = cheio ? '' : new Date(Date.parse(PMAT.maxAt) - 120e3).toISOString();
+    const novos = await tudo(() => { const q = sb.from('planos_materiais').select('trem_id,vagao,materiais,por,quando,atualizado_em'); return (desde ? q.gt('atualizado_em', desde) : q).order('trem_id').order('vagao'); });
+    const m = cheio ? new Map() : new Map(PMAT.m);
+    novos.forEach(r => m.set(pmatK(r.trem_id, r.vagao), r));
+    FILA.filter(o => o.tabela === 'planos_materiais').forEach(o => m.set(pmatK(o.dados.trem_id, o.dados.vagao), o.dados));   // ainda não enviado vale o do aparelho
+    Object.assign(PMAT, { m, em: Date.now(), sql: true, maxAt: novos.reduce((x, r) => r.atualizado_em > x ? r.atualizado_em : x, PMAT.maxAt), ...(cheio ? { cheioEm: Date.now() } : {}) });
+    if (cheio || novos.length) pmatGuardar();
+  } catch (e) { if (/relation|does not exist|schema cache|PGRST205/i.test(String(e?.message || '') + (e?.code || ''))) Object.assign(PMAT, { m: new Map(), sql: false, em: Date.now() }); }
+}
+function abrirMatPlanos(trem, vag) {
+  const l = pmatDe(trem, vag);
+  S.modal = { tipo: 'matpla', tremId: trem, pos: vag, sap: [...(l.find(x => x.id === 'sapata')?.pos || [])], mats: l.filter(x => x.id !== 'sapata').map(x => ({ ...x })), novoMat: '', novoQtd: 1 };
+  renderModal();
 }
 let PDEDM = { k: null, m: new Map() };
 const dedMapa = () => { const k = PDED.em + '|' + PDED.lista.length;
@@ -1503,6 +1528,7 @@ async function montarDados() {
   if (prog) DB.planosTodos = planos.map(planoDe);
   await carregarPendentes();
   await carregarDedicados();
+  await carregarMatPlanos();
   await carregarNotasTec();
   await carregarNotasBaixa();
   await carregarCamTec();
@@ -2728,7 +2754,9 @@ function reprovSonda() {
 }
 function valPlaHtml(t) {
   reprovSonda();
-  const todos = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)); if (!todos.length) return '';
+  const todos = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)), mp = pmatDoTrem(t.id).filter(r => casaVag(r.vagao, S.valBusca));
+  const cardMat = mp.length ? `<div class="card"><h2>🔧 Materiais dos técnicos de planos <span class="dir">${mp.length} vagão(ões)</span></h2><ul class="feed">${mp.map(r => `<li><span class="h">${horaDe(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.materiais.map(txtMat).join(' · '))}<br><span class="small muted">${esc(C(r.por).nome)}</span></span></li>`).join('')}</ul></div>` : '';
+  if (!todos.length) return cardMat;
   const papelRet = id => ({ tec_planos: 'Técnico de planos', especializado: 'Especializado', supervisor: 'Líder', programador: 'Programador' })[C(id).perfil] || 'Revisor';
   const nome = id => esc(C(id).nome.split(' ').slice(0, 2).join(' '));
   const linha = x => { const k = x.tipo === 'plano' ? 'p' + x.r.id : 'c' + x.a.id, ed = S.valPlaEd === k, local = x.tipo === 'plano' && typeof x.r.id !== 'number';
@@ -2754,6 +2782,7 @@ function valPlaHtml(t) {
     return `<div class="card"><h2>${tit} <span class="dir">${l.length} item(ns) · ${f ? f + ' a validar' : 'tudo conferido'}</span></h2>
     <p class="small muted" style="margin:0 0 8px">${txt}</p><div class="vagoes">${l.map(linha).join('')}</div></div>`; };
   return card(todos.filter(x => x.tipo === 'plano'), '📋 Técnico de planos especiais', 'Planos marcados pelo técnico de planos neste trem. Valide ou corrija: a correção troca o resultado (um plano corrigido para Não realizado volta como pendente para as equipes). ⛔ Reprovar: o plano fica Não realizado e volta como pendente na próxima passagem do vagão.')
+    + cardMat
     + card(todos.filter(x => x.tipo === 'cam'), '📷 Retornos das câmeras', 'Retornos dados aos apontamentos do Portal de Câmeras (revisores e técnico de planos; o do revisor aparece quando a equipe finaliza o bloco). Valide ou corrija: a correção troca o retorno e guarda o anterior. O retorno que você mesmo dá já entra validado. ⛔ Reprovar: o apontamento sai deste trem e volta para a equipe na próxima passagem do vagão.');
 }
 function telaValidar(t) {
@@ -2895,6 +2924,11 @@ function linhaDed(it) {
     : pode ? `<button class="btn sm" data-act="ded-mudar" data-v="${k}">Mudar / foto</button>` : it.cheg && !d ? '<span class="small muted">marca quando o trem entrar em revista</span>' : '';
   return `<div class="ded-linha"><div><b>📋 ${esc(it.plano)}</b> ${tagPri(it.pri)}<br>${st}</div>${bts}</div>`;
 }
+function linhaMatPla(t, vag) {
+  const l = pmatDe(t.id, vag), pode = PMAT.sql && podeDed() && S.papel !== 'esp';
+  if (!l.length && !pode) return '';
+  return `<div class="ded-linha"><div class="small">🔧 ${l.length ? '<b>Materiais:</b> ' + esc(l.map(txtMat).join(' · ')) : '<span class="muted">Nenhum material registrado</span>'}</div>${pode ? `<button class="btn sm" data-act="pmat" data-trem="${esc(t.id)}" data-vag="${esc(vag)}">${l.length ? '✏ Materiais' : '+ Materiais utilizados'}</button>` : ''}</div>`;
+}
 function vistaPlanosDed() {
   if (!PDED.sql) return '<div class="card"><p class="nota" style="margin:0">Para usar esta tela, rode o <b>59-tecnico-planos.sql</b> e o <b>60-fotos-planos.sql</b> no Supabase.</p></div>';
   carregarChegando();
@@ -2923,10 +2957,10 @@ function vistaPlanosDed() {
   const hoje = hojeISO(), deHoje = PDED.lista.filter(r => isoData(new Date(r.quando)) === hoje);
   const falta = l => l.filter(x => !feito(x)).length;
   const nPatio = grupos.reduce((a, g) => a + falta(g.its), 0);
-  const vagBloco = (its, cab) => Object.values(porChave(its, x => x.vag)).map(l => `<div class="ded-vag"><div class="ded-cab"><a href="#" data-act="ver-vagao" data-v="${esc(l[0].vag)}"><b>${esc(l[0].vag)}</b></a> <span class="small muted">${cab(l[0])}</span></div>${l.map(linhaDed).join('')}</div>`).join('');
+  const vagBloco = (its, cab, t) => Object.values(porChave(its, x => x.vag)).map(l => `<div class="ded-vag"><div class="ded-cab"><a href="#" data-act="ver-vagao" data-v="${esc(l[0].vag)}"><b>${esc(l[0].vag)}</b></a> <span class="small muted">${cab(l[0])}</span></div>${l.map(linhaDed).join('')}${t ? linhaMatPla(t, l[0].vag) : ''}</div>`).join('');
   // trem que abre e fecha (começa aberto); com busca, abre sempre
   const bloco = (g, tit, sub, cab) => { const fech = !q && S.dedFech[g.chave], nv = new Set(g.its.map(x => x.vag)).size, nf = falta(g.its);
-    return `<div class="ded-trem"><button class="ded-trem-cab" data-act="ded-trem" data-v="${esc(g.chave)}" aria-expanded="${!fech}"><span><b>${fech ? '▸' : '▾'} ${tit}</b><br><span class="small muted">${sub}</span></span><span class="small">${nf ? `<span class="tag warn">${nf} a fazer</span>` : '<span class="tag ok">✓ tudo feito</span>'} <span class="muted">${nv} vagão(ões)</span></span></button>${fech ? '' : vagBloco(g.its, cab)}</div>`; };
+    return `<div class="ded-trem"><button class="ded-trem-cab" data-act="ded-trem" data-v="${esc(g.chave)}" aria-expanded="${!fech}"><span><b>${fech ? '▸' : '▾'} ${tit}</b><br><span class="small muted">${sub}</span></span><span class="small">${nf ? `<span class="tag warn">${nf} a fazer</span>` : '<span class="tag ok">✓ tudo feito</span>'} <span class="muted">${nv} vagão(ões)</span></span></button>${fech ? '' : vagBloco(g.its, cab, g.t)}</div>`; };
   const todasChaves = [...grupos, ...gCheg].map(g => g.chave), algumAberto = todasChaves.some(c => !S.dedFech[c]);
   const tipos = Object.entries(contTipo).sort((a, b) => b[1] - a[1]);
   if (tipoSel !== 'todos' && !contTipo[tipoSel]) tipos.push([tipoSel, 0]);
@@ -2949,7 +2983,7 @@ function vistaPlanosDed() {
     ${PDV.erro ? `<p class="small" style="color:var(--bad);margin:0 0 8px">Não foi possível ler a planilha: ${esc(PDV.erro)}</p>` : ''}
     ${gCheg.length ? gCheg.map(g => { const r = g.its[0].r; return bloco(g, 'Trem ' + esc(r.trem || '–'), [r.previsao ? 'previsão ' + quandoCurto(r.previsao) : '', r.os ? 'OS ' + esc(r.os) : ''].filter(Boolean).join(' · '), x => [x.r.posicao != null ? 'posição ' + x.r.posicao : '', esc(x.r.local || '')].filter(Boolean).join(' · ')); }).join('')
       : `<p class="muted small" style="margin:0">${PDV.carregando ? 'Carregando a planilha…' : q || tipoSel !== 'todos' ? 'Nenhum vagão chegando neste filtro.' : 'Nenhum vagão com plano pendente chegando, pela planilha.'}</p>`}</div>
-  <div class="card"><h2>Últimas marcações <span class="dir">técnicos de planos</span></h2>${recentes.length ? `<ul class="feed">${recentes.map(r => `<li><span class="h">${quandoCurto(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.plano)} <span class="tag ${r.realizado ? 'ok' : 'bad'}">${r.realizado ? '✓ Realizado' : '✗ Não realizado'}</span><br><span class="small muted">${esc(C(r.por).nome)}</span>${r.obs ? ` <span class="small">💬 ${esc(r.obs)}</span>` : ''}${btnFotos({ fotos: fotosDe(r.foto_url) })}</span></li>`).join('')}</ul>` : '<span class="muted small">Nenhuma marcação ainda.</span>'}</div>`;
+  <div class="card"><h2>Últimas marcações <span class="dir">técnicos de planos</span></h2>${recentes.length ? `<ul class="feed">${recentes.map(r => `<li><span class="h">${quandoCurto(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.plano)} <span class="tag ${r.realizado ? 'ok' : 'bad'}">${r.realizado ? '✓ Realizado' : '✗ Não realizado'}</span><br><span class="small muted">${esc(C(r.por).nome)}</span>${r.obs ? ` <span class="small">💬 ${esc(r.obs)}</span>` : ''}${btnFotos({ fotos: fotosDe(r.foto_url) })}${(m => m.length ? `<br><span class="small">🔧 ${esc(m.map(txtMat).join(' · '))}</span>` : '')(pmatDe(r.trem_id, r.vagao))}${PMAT.sql && podeDed() && S.papel !== 'esp' && DB.trens.some(t => t.id === r.trem_id && t.status === 'andamento') ? ` <button class="btn sm" data-act="pmat" data-trem="${esc(r.trem_id)}" data-vag="${esc(r.vagao)}">🔧 Materiais</button>` : ''}</span></li>`).join('')}</ul>` : '<span class="muted small">Nenhuma marcação ainda.</span>'}</div>`;
 }
 // todos os vagões já validados ou corrigidos pelo validador, com o que foi apontado
 function espItens() {
@@ -3186,7 +3220,7 @@ function renderModal() {
   if (!M) { $('sheet')._k = null; return; }
   const sh = $('sheet'), chave = [M.tipo, M.tremId || M.id, M.pos, M.passo].join('|'), mesma = sh._k === chave, y = mesma ? sh.scrollTop : 0, int = mesma ? lerInternas(sh) : [];
   sh._k = chave;
-  $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, camvag: modalCamVag, matcad: modalMatCad, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
+  $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, camvag: modalCamVag, matcad: modalMatCad, matpla: modalMatPla, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
   voltarInternas(sh, int); sh.scrollTop = y;
 }
 function blocoArvore(M) {
@@ -3199,6 +3233,26 @@ function blocoArvore(M) {
     ${sel('sis', 'Sistema', ARVORE.map(x => x.sis), N.sis)}${s ? sel('sub', 'Subsistema', s.subs.map(x => x.sub), N.sub) : ''}${b ? sel('comp', 'Componente', b.comps.map(x => x.c), N.comp) : ''}${c ? sel('falha', 'Falha', c.falhas, N.falha) : ''}
     ${N.falha ? '<button class="btn" style="width:100%;margin-bottom:12px" data-act="add-falha">+ Adicionar falha</button>' : ''}`;
 }
+// v2.83: sapatas por posição + outros materiais (o técnico no vagão e o técnico de planos usam o mesmo)
+function blocoMats(M) {
+  const celula = p => `<button class="pos-btn ${M.sap.includes(p) ? 'on' : ''}" data-act="sap" data-v="${p}" aria-pressed="${M.sap.includes(p)}">${p}</button>`;
+  return `
+    <div class="secao">Sapatas trocadas ${M.sap.length ? `<span class="tag info">${M.sap.length}</span>` : ''}</div>
+    <p class="small muted" style="margin:0 0 6px">Toque nas posições trocadas (rodeiro 1 a 4, lado esquerdo e direito).</p>
+    <div class="grade-sap"><span></span><b>1</b><b>2</b><b>3</b><b>4</b><b>E</b>${['1E','2E','3E','4E'].map(celula).join('')}<b>D</b>${['1D','2D','3D','4D'].map(celula).join('')}</div>
+    <div class="secao">Outros materiais</div>
+    ${M.mats.map((m, i) => `<div class="def-item" style="background:var(--info-bg)"><span><b>${m.qtd}× ${esc(m.nome)}</b></span><button data-act="rem-mat" data-i="${i}" aria-label="Remover">✕</button></div>`).join('')}
+    <label class="campo"><select data-act="novo-mat"><option value="">Escolha um material…</option>${matAtivos().map(m => `<option value="${m.id}" ${m.id === M.novoMat ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}<option value="outro" ${M.novoMat === 'outro' ? 'selected' : ''}>Outros</option></select></label>
+    ${M.novoMat ? `<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span class="stepper"><button data-act="qtd" data-v="-1">−</button><span>${M.novoQtd}</span><button data-act="qtd" data-v="1">+</button></span><button class="btn" style="flex:1" data-act="add-mat">+ Adicionar</button></div>` : ''}`;
+}
+function modalMatPla(M) {
+  const t = tremQualquer(M.tremId);
+  return `<div class="small muted">Trem ${esc(t?.prefixo || '–')} · técnico de planos</div><h3>${esc(M.pos)}</h3>
+    <p class="small muted" style="margin:4px 0 0">Marque o que você usou na intervenção neste vagão. Se não usou nada, é só fechar.</p>
+${blocoMats(M)}
+    <button class="btn primary big" data-act="pmat-salvar">Salvar materiais</button>
+    <button class="btn" style="width:100%;margin-top:8px" data-act="fechar">Fechar sem mudar</button>`;
+}
 function modalVagao(M) {
   const t = tremQualquer(M.tremId), rf = restrDe(t, M.pos), cab = (M.validando ? '<p class="nota" style="margin:0 0 8px">✏ Correção do validador técnico. O registro original fica guardado.</p>' : '') + `<div class="small muted">Trem ${esc(t.prefixo)} · ${t.posFicha ? 'posição ' + posF(t, M.pos) + ' da ficha' : 'vagão nº ' + M.pos + ' de ' + t.vagoes.length}</div><h3>${esc(t.vagoes[M.pos - 1])}</h3>${(d => !M.validando && !M.retro && d ? `<div class="alerta" style="margin-top:8px"><span>⚠ <b>Sua parte no trem ${esc(t.prefixo)} já foi encerrada às ${d.termino}.</b> Confira se este é o trem certo antes de salvar.</span></div>` : '')(parteEncerrada(t, M.pos))}${rf ? `<div class="alerta" style="margin-top:8px"><span>⚠ <b>Na ficha: ${esc(rf.motivo)}</b> (desde ${rf.data}). Se normalizou, marque “Normalizado dentro da ficha”.</span></div>` : ''}${planosPend(t.vagoes[M.pos - 1]).length ? `<div class="aviso-plano">📋 <span><b>Plano especial pendente:</b> ${planosPend(t.vagoes[M.pos - 1]).map(x => esc(x.plano) + (x.prioridade ? ` <span class="small">(prioridade ${esc(x.prioridade)})</span>` : '')).join(' · ')}<br><span class="small">Faça a inspeção do plano junto com a revista e registre na observação o que encontrou.</span></span></div>` : ''}${notasPend(t.vagoes[M.pos - 1]).length ? `<div class="aviso-plano">📝 <span><b>Nota(s) aberta(s) no SAP:</b>${podeSinNota(t) ? notasResumo(t, M.pos) : linhasNotas(notasPend(t.vagoes[M.pos - 1]), t, M.pos)}<br><span class="small">Confira o componente na revista. Se achar o defeito, registre no vagão.${podeSinNota(t) ? ' <b>Sinalize cada nota: sinalizar para fechamento ou continua aberta.</b> O bloco só finaliza com todas respondidas.' : ''}</span></span></div>` : ''}${camTec(t, M.pos).length ? `<div class="aviso-cam"><b>📷 Defeito apontado pelo Portal de Câmeras</b><span class="small">Confira na revista e dê o retorno. Se o defeito existir, registre também no vagão.</span>${camTec(t, M.pos).map(a => camRetorno(a, true)).join('')}</div>` : ''}` + (M.retro ? `<div class="nota retro-nota" style="margin:10px 0 0"><span>📝 <b>Lançamento retroativo</b> · Equipe ${esc(donoPos(t, M.pos)?.n ?? '–')}. Fica com o seu nome em “apontado por”.</span><label class="campo" style="margin:6px 0 0">Hora da revista<input type="time" id="hora-retro" value="${esc(M.hora || '')}"></label><button class="btn sm" data-act="retro-voltar">← Escolher outro vagão</button></div>${retroPlanos(t, M.pos)}` : '');
   if (!M.modo) return cab + `<div class="escolhas">
@@ -3207,15 +3261,8 @@ function modalVagao(M) {
     <button class="btn big" style="color:var(--warn);border-color:var(--warn)" data-act="modo" data-v="pend">⏸ Não consegui revistar</button></div>`;
   if (M.modo === 'pend') return cab + `<div style="margin:12px 0">${MOTIVOS_PARCIAL.map(m => `<label class="radio"><input type="radio" name="mot" data-act="motivo" value="${esc(m)}" ${M.motivo === m ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div>
     <button class="btn primary big" data-act="salvar-pend" ${M.motivo ? '' : 'disabled'}>Salvar como pendente</button><button class="btn" style="width:100%;margin-top:8px" data-act="modo" data-v="">Voltar</button>`;
-  const celula = p => `<button class="pos-btn ${M.sap.includes(p) ? 'on' : ''}" data-act="sap" data-v="${p}" aria-pressed="${M.sap.includes(p)}">${p}</button>`;
   return cab + `
-    <div class="secao">Sapatas trocadas ${M.sap.length ? `<span class="tag info">${M.sap.length}</span>` : ''}</div>
-    <p class="small muted" style="margin:0 0 6px">Toque nas posições trocadas (rodeiro 1 a 4, lado esquerdo e direito).</p>
-    <div class="grade-sap"><span></span><b>1</b><b>2</b><b>3</b><b>4</b><b>E</b>${['1E','2E','3E','4E'].map(celula).join('')}<b>D</b>${['1D','2D','3D','4D'].map(celula).join('')}</div>
-    <div class="secao">Outros materiais</div>
-    ${M.mats.map((m, i) => `<div class="def-item" style="background:var(--info-bg)"><span><b>${m.qtd}× ${esc(m.nome)}</b></span><button data-act="rem-mat" data-i="${i}" aria-label="Remover">✕</button></div>`).join('')}
-    <label class="campo"><select data-act="novo-mat"><option value="">Escolha um material…</option>${matAtivos().map(m => `<option value="${m.id}" ${m.id === M.novoMat ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}<option value="outro" ${M.novoMat === 'outro' ? 'selected' : ''}>Outros</option></select></label>
-    ${M.novoMat ? `<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span class="stepper"><button data-act="qtd" data-v="-1">−</button><span>${M.novoQtd}</span><button data-act="qtd" data-v="1">+</button></span><button class="btn" style="flex:1" data-act="add-mat">+ Adicionar</button></div>` : ''}
+${blocoMats(M)}
     <div class="secao">Ocorrências <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:600">o validador técnico confere</span></div>
     ${OCORRENCIAS.map(o => `<label class="radio ${M.oc.includes(o) ? 'marcado' : ''}"><input type="checkbox" data-act="oc" value="${esc(o)}" ${M.oc.includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}
     ${M.oc.includes(ISO_FORA) ? `<div class="secao">Fita no vagão isolado <span class="small" style="color:var(--bad);text-transform:none;letter-spacing:0;font-weight:700">obrigatório</span></div>
@@ -3986,7 +4033,14 @@ function linhasHist() {
       ...desvioApp(true, t.desvios.length, t.desvios.reduce((a, d) => a + (d.fim ? difMin(d.ini, d.fim) : 0), 0), t.desvios.map(d => d.motivo + (d.obs ? ': ' + d.obs : '')).join(' | '), Object.entries(m),
         (ev => ev.length ? { n: ev.length, min: ev.reduce((a, e) => a + e.min, 0) } : null)(eventosParada(t))), obsFech: t.obsFech, motAtraso: t.motAtraso, ...(ev => ({ parN: ev.length, parMin: ev.reduce((a, e) => a + e.min, 0), parEv: ev.map(e => ({ motivo: e.motivo, min: e.min })) }))(eventosParada(t)), mats: m, ret: rt, seg, aguard, apl };
   });
-  return velhos.concat(novos).map(r => ({ ...r, rev: r.status === 'concluido', mes: r.dataISO.slice(0, 7), falt: r.status === 'concluido' ? Math.max(0, r.total - r.insp) : r.total }))
+  // v2.83: materiais dos técnicos de planos entram no consumo (fora do "com desvio", que mede o tempo da revista)
+  const pm = {}; PMAT.m.forEach(x => { if (x.materiais?.length) (pm[x.trem_id] ||= []).push(x); });
+  const comPlanos = r => { const l = pm[r.id]; if (!l) return r;
+    const t = DB.trens.find(x => x.id === r.id), m = { ...r.mats }, apl = r.apl.slice(); let n = 0;
+    l.forEach(x => x.materiais.forEach(y => { m[y.nome] = (m[y.nome] || 0) + (+y.qtd || 0); n += +y.qtd || 0; const i = t ? t.vagoes.indexOf(x.vagao) : -1;
+      apl.push({ vagao: x.vagao, id: y.id, nome: y.nome, qtd: +y.qtd || 0, pos: y.pos || [], ...(i >= 0 ? { posTrem: posF(t, i + 1) } : {}), hora: horaDe(x.quando), equipe: 'Técnico de planos · ' + C(x.por).nome }); }));
+    return { ...r, mats: m, apl, itens: (r.itens || 0) + n }; };
+  return velhos.concat(novos).map(comPlanos).map(r => ({ ...r, rev: r.status === 'concluido', mes: r.dataISO.slice(0, 7), falt: r.status === 'concluido' ? Math.max(0, r.total - r.insp) : r.total }))
     .sort((a, b) => a.dataISO.localeCompare(b.dataISO));
 }
 function periodoDe(per) {                                 // -> [início, fim, nome]
@@ -5700,6 +5754,9 @@ function hvgItens() {
       <div class="desc">${[tipos.ava && r.oc.map(o => `<span class="tag bad">${esc(o)}</span>`).join(' '), tipos.mat && '🔧 ' + esc(r.mats.map(txtMat).join(' · ')), tipos.def && esc([...r.falhas.map(f => f.comp + ': ' + f.falha), ...(r.obs ? ['“' + r.obs + '”'] : [])].join(' · '))].filter(Boolean).join('<br>')}${r ? btnFotos(r, '📷') : ''}</div>
       <div class="det">${sit}${d ? ` · Equipe ${d.n} (${esc(nomesEquipe(d.membros))})` : ''}${r?.apontadoPor ? ' · lançado por ' + esc(r.apontadoPor) : ''}</div></div>` });
   });
+  if (cod) PMAT.m.forEach(x => { if (x.vagao !== cod || !x.materiais?.length) return; const t = trens.find(y => y.id === x.trem_id); if (!t) return;
+    const st = t.validacao?.status === 'validado' ? 'fech' : 'pend';
+    it.ap.push({ st, iso: t.dataISO + horaDe(x.quando), html: `<div class="nsap"><div class="topo">${hvgTag(st)}<span class="small">${tremTxt(t)}</span></div><div class="desc">🔧 ${esc(x.materiais.map(txtMat).join(' · '))}</div><div class="det">Técnico de planos · ${esc(C(x.por).nome)} · ${quandoCurto(x.quando)}</div></div>` }); });
   // 2. notas SAP: abertas na Z369 atual + o que a revista sinalizou (será fechada / fica aberta) + baixa confirmada no SAP
   const notas = new Map();
   HVG.nsap.forEach(n => notas.set(String(n.nota || n.id), { n: String(n.nota || '–'), tp: n.tp_nota, data: n.data_nota, desc: partesSap(n.descricao) || partesSap(n.texto) || '', aberta: true, sap: n, sin: [] }));
@@ -7130,6 +7187,19 @@ document.addEventListener('click', async e => {
     case 'ded-trem': S.dedFech[v] = !S.dedFech[v]; break;
     case 'ded-trens': document.querySelectorAll('[data-act=ded-trem]').forEach(b => { S.dedFech[b.dataset.v] = v === 'fechar'; }); break;
     case 'ded-foto-limpar': delete S.dedFotos[v]; break;
+    case 'pmat': if (podeDed()) abrirMatPlanos(el.dataset.trem, el.dataset.vag); return;
+    case 'pmat-salvar': {
+      if (!podeDed() || M?.tipo !== 'matpla') return;
+      if (M.novoMat) { toast('Toque em “+ Adicionar” para incluir o material escolhido'); return; }
+      const t = tremQualquer(M.tremId), mats = M.sap.length ? [{ id: 'sapata', nome: MAT.sapata.nome, qtd: M.sap.length, pos: POSICOES.filter(p => M.sap.includes(p)) }] : [];
+      mats.push(...M.mats);
+      if (!mats.length && !pmatDe(M.tremId, M.pos).length) { S.modal = null; renderModal(); return; }
+      const dados = { trem_id: M.tremId, vagao: M.pos, materiais: mats, por: DB.me.id, quando: new Date().toISOString() };
+      PMAT.m.set(pmatK(M.tremId, M.pos), dados); pmatGuardar();
+      enviar({ tabela: 'planos_materiais', acao: 'upsert', onConflict: 'trem_id,vagao', dados, desc: 'Materiais do técnico de planos · ' + M.pos });
+      toast(mats.length ? 'Materiais registrados no ' + M.pos + ' (trem ' + (t?.prefixo || '–') + ')' : 'Materiais retirados do ' + M.pos);
+      S.modal = null; renderModal(); render(); return;
+    }
     case 'ded-marcar': {
       if (!podeDed()) return;
       const { k, vag, pl, trem } = el.dataset, ok = el.dataset.ok === '1', obs = ($('ded-obs-' + k)?.value || '').trim();
@@ -7142,7 +7212,10 @@ document.addEventListener('click', async e => {
       const dados = { vagao: vag, plano: pl, realizado: ok, obs: obs || null, trem_id: trem || null, quando: new Date().toISOString(), por: DB.me.id, ...(foto_url ? { foto_url } : {}) };
       PDED.lista.push({ ...dados, id: 'l' + Date.now() }); PDED.em++; dedGuardar();
       enviar({ tabela: 'planos_dedicados', acao: 'insert', dados, desc: 'Plano especial (técnico de planos)' });
-      delete S.dedFotos[k]; delete S.dedObs[k]; S.dedEdit = null; toast(ok ? '✓ ' + pl + ' realizado no ' + vag : 'Não realizado registrado: ' + pl + ' no ' + vag); break;
+      delete S.dedFotos[k]; delete S.dedObs[k]; S.dedEdit = null; toast(ok ? '✓ ' + pl + ' realizado no ' + vag : 'Não realizado registrado: ' + pl + ' no ' + vag);
+      const tm = trem || (DEMO ? DB.trens.find(t => t.status === 'andamento' && t.vagoes.includes(vag))?.id : '');
+      if (ok && tm && PMAT.sql && !pmatDe(tm, vag).length) { render(); abrirMatPlanos(tm, vag); return; }   // o item sai da lista: pergunta o material na hora
+      break;
     }
     case 'ap-tipo': S.apTipo = v; break;
     case 'validar-trem': S.valTrem = el.dataset.id; break;
@@ -7288,7 +7361,9 @@ document.addEventListener('click', async e => {
       delete CAM_OBS[id];
       Object.assign(a, { retorno: v, retorno_obs: obs || null, status: 'retornado', retorno_em: new Date().toISOString(), retorno_por: DB.me.id, retorno_val: DB.me.perfil === 'especializado' ? 'ok' : null, retorno_antes: null });
       enviar({ acao: 'rpc', fn: 'cam_retorno', args: { p_id: id, p_retorno: v, p_obs: obs || null }, desc: 'Retorno ao Portal de Câmeras · ' + a.vagao });
-      toast('Retorno enviado ao Portal de Câmeras: ' + CAM_RET[v][0]); render(); if (S.modal?.tipo === 'fechar') renderModal(); return;
+      toast('Retorno enviado ao Portal de Câmeras: ' + CAM_RET[v][0]); render(); if (S.modal?.tipo === 'fechar') renderModal();
+      if (v === 'realizado' && S.papel === 'pla' && PMAT.sql && !S.modal) { const t = DB.trens.find(x => (CAMT.porTrem[x.id] || []).includes(a)); if (t && !pmatDe(t.id, a.vagao).length) abrirMatPlanos(t.id, a.vagao); }
+      return;
     }
     case 'notas-buscar': buscarNotas(); return;
     case 'notas-mais': buscarNotas(true); return;
