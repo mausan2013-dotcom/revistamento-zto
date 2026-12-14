@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.84';
+const VERSAO = '2.85';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1075,21 +1075,26 @@ const pmatK = (trem, vag) => trem + '|' + vag;
 const pmatGuardar = () => { const d7 = new Date(Date.now() - 7 * 864e5).toISOString(); lsGravar('rzto_pmat', [...PMAT.m.values()].filter(r => String(r.quando) > d7)); };
 const pmatDe = (trem, vag) => PMAT.m.get(pmatK(trem, vag))?.materiais || [];
 const pmatDoTrem = id => [...PMAT.m.values()].filter(r => r.trem_id === id && r.materiais?.length);
+// correção do especializado (também a que ainda está na fila do aparelho): guarda o lançamento original
+function pmatCorrigido(m, trem, vag, mats, por) {
+  const k = pmatK(trem, vag), r = m.get(k); if (r) m.set(k, { ...r, materiais: mats, corr_antes: r.corr_antes || r.materiais, corr_por: por || r.corr_por });
+}
 async function carregarMatPlanos() {
   if (DEMO || OFFLINE || ehCam() || DB.me?.perfil === 'tecnico' || Date.now() - PMAT.em < (ehPla() || DB.me?.perfil === 'especializado' ? 60e3 : 5 * 60e3)) return;
   try {
     const cheio = !PMAT.maxAt || Date.now() - PMAT.cheioEm > 6 * 3600e3, desde = cheio ? '' : new Date(Date.parse(PMAT.maxAt) - 120e3).toISOString();
-    const novos = await tudo(() => { const q = sb.from('planos_materiais').select('trem_id,vagao,materiais,por,quando,atualizado_em'); return (desde ? q.gt('atualizado_em', desde) : q).order('trem_id').order('vagao'); });
+    const novos = await tudo(() => { const q = sb.from('planos_materiais').select('trem_id,vagao,materiais,por,quando,atualizado_em,corr_por,corr_antes'); return (desde ? q.gt('atualizado_em', desde) : q).order('trem_id').order('vagao'); });
     const m = cheio ? new Map() : new Map(PMAT.m);
     novos.forEach(r => m.set(pmatK(r.trem_id, r.vagao), r));
     FILA.filter(o => o.tabela === 'planos_materiais').forEach(o => m.set(pmatK(o.dados.trem_id, o.dados.vagao), o.dados));   // ainda não enviado vale o do aparelho
+    [...REJ, ...FILA].filter(o => o.fn === 'pmat_corrigir').forEach(o => pmatCorrigido(m, o.args.p_trem, o.args.p_vagao, o.args.p_materiais, o.por));
     Object.assign(PMAT, { m, em: Date.now(), sql: true, maxAt: novos.reduce((x, r) => r.atualizado_em > x ? r.atualizado_em : x, PMAT.maxAt), ...(cheio ? { cheioEm: Date.now() } : {}) });
     if (cheio || novos.length) pmatGuardar();
   } catch (e) { if (/relation|does not exist|schema cache|PGRST205/i.test(String(e?.message || '') + (e?.code || ''))) Object.assign(PMAT, { m: new Map(), sql: false, em: Date.now() }); }
 }
-function abrirMatPlanos(trem, vag) {
+function abrirMatPlanos(trem, vag, corrigir) {
   const l = pmatDe(trem, vag);
-  S.modal = { tipo: 'matpla', tremId: trem, pos: vag, sap: [...(l.find(x => x.id === 'sapata')?.pos || [])], mats: l.filter(x => x.id !== 'sapata').map(x => ({ ...x })), novoMat: '', novoQtd: 1 };
+  S.modal = { tipo: 'matpla', corrigir: !!corrigir, tremId: trem, pos: vag, sap: [...(l.find(x => x.id === 'sapata')?.pos || [])], mats: l.filter(x => x.id !== 'sapata').map(x => ({ ...x })), novoMat: '', novoQtd: 1 };
   renderModal();
 }
 let PDEDM = { k: null, m: new Map() };
@@ -2754,8 +2759,8 @@ function reprovSonda() {
 }
 function valPlaHtml(t) {
   reprovSonda();
-  const todos = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)), mp = pmatDoTrem(t.id).filter(r => casaVag(r.vagao, S.valBusca));
-  const cardMat = mp.length ? `<div class="card"><h2>🔧 Materiais dos técnicos de planos <span class="dir">${mp.length} vagão(ões)</span></h2><ul class="feed">${mp.map(r => `<li><span class="h">${horaDe(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.materiais.map(txtMat).join(' · '))}<br><span class="small muted">${esc(C(r.por).nome)}</span></span></li>`).join('')}</ul></div>` : '';
+  const todos = plaDoTrem(t).filter(x => casaVag(x.vag, S.valBusca)), mp = [...PMAT.m.values()].filter(r => r.trem_id === t.id && (r.materiais?.length || r.corr_por) && casaVag(r.vagao, S.valBusca));
+  const cardMat = mp.length ? `<div class="card"><h2>🔧 Materiais dos técnicos de planos <span class="dir">${mp.length} vagão(ões)</span></h2><ul class="feed">${mp.map(r => `<li><span class="h">${horaDe(r.quando)}</span><span><b>${esc(r.vagao)}</b> · ${esc(r.materiais.map(txtMat).join(' · ') || 'nenhum material')}<br><span class="small muted">${esc(C(r.por).nome)}</span>${r.corr_por ? `<br><span class="small" style="color:var(--info)">✏ Corrigido por ${esc(C(r.corr_por).nome)}${r.corr_antes ? ' · antes: ' + esc(r.corr_antes.map(txtMat).join(' · ')) : ''}</span>` : ''} <button class="btn sm" data-act="pmat-corrigir" data-trem="${esc(t.id)}" data-vag="${esc(r.vagao)}">✏ Corrigir</button></span></li>`).join('')}</ul></div>` : '';
   if (!todos.length) return cardMat;
   const papelRet = id => ({ tec_planos: 'Técnico de planos', especializado: 'Especializado', supervisor: 'Líder', programador: 'Programador' })[C(id).perfil] || 'Revisor';
   const nome = id => esc(C(id).nome.split(' ').slice(0, 2).join(' '));
@@ -3247,10 +3252,10 @@ function blocoMats(M) {
 }
 function modalMatPla(M) {
   const t = tremQualquer(M.tremId);
-  return `<div class="small muted">Trem ${esc(t?.prefixo || '–')} · técnico de planos</div><h3>${esc(M.pos)}</h3>
-    <p class="small muted" style="margin:4px 0 0">Marque o que você usou na intervenção neste vagão. Se não usou nada, é só fechar.</p>
+  return `<div class="small muted">Trem ${esc(t?.prefixo || '–')} · ${M.corrigir ? 'correção do especializado' : 'técnico de planos'}</div><h3>${esc(M.pos)}</h3>
+    <p class="small muted" style="margin:4px 0 0">${M.corrigir ? '✏ Ajuste o que o técnico de planos registrou. O lançamento original fica guardado.' : 'Marque o que você usou na intervenção neste vagão. Se não usou nada, é só fechar.'}</p>
 ${blocoMats(M)}
-    <button class="btn primary big" data-act="pmat-salvar">Salvar materiais</button>
+    <button class="btn primary big" data-act="pmat-salvar">${M.corrigir ? 'Salvar correção' : 'Salvar materiais'}</button>
     <button class="btn" style="width:100%;margin-top:8px" data-act="fechar">Fechar sem mudar</button>`;
 }
 function modalVagao(M) {
@@ -7188,12 +7193,21 @@ document.addEventListener('click', async e => {
     case 'ded-trens': document.querySelectorAll('[data-act=ded-trem]').forEach(b => { S.dedFech[b.dataset.v] = v === 'fechar'; }); break;
     case 'ded-foto-limpar': delete S.dedFotos[v]; break;
     case 'pmat': if (podeDed()) abrirMatPlanos(el.dataset.trem, el.dataset.vag); return;
+    case 'pmat-corrigir': if (['esp', 'prog'].includes(S.papel)) abrirMatPlanos(el.dataset.trem, el.dataset.vag, true); return;
     case 'pmat-salvar': {
-      if (!podeDed() || M?.tipo !== 'matpla') return;
+      if (M?.tipo !== 'matpla' || !(M.corrigir ? ['esp', 'prog'].includes(S.papel) : podeDed())) return;
       if (M.novoMat) { toast('Toque em “+ Adicionar” para incluir o material escolhido'); return; }
       const t = tremQualquer(M.tremId), mats = M.sap.length ? [{ id: 'sapata', nome: MAT.sapata.nome, qtd: M.sap.length, pos: POSICOES.filter(p => M.sap.includes(p)) }] : [];
       mats.push(...M.mats);
       if (!mats.length && !pmatDe(M.tremId, M.pos).length) { S.modal = null; renderModal(); return; }
+      if (M.corrigir) {
+        if (matsTxt(mats) !== matsTxt(pmatDe(M.tremId, M.pos))) {
+          pmatCorrigido(PMAT.m, M.tremId, M.pos, mats, DB.me.id); pmatGuardar();
+          enviar({ acao: 'rpc', fn: 'pmat_corrigir', args: { p_trem: M.tremId, p_vagao: M.pos, p_materiais: mats }, por: DB.me.id, desc: 'Correção dos materiais do técnico de planos · ' + M.pos });
+          toast('Materiais corrigidos no ' + M.pos);
+        }
+        S.modal = null; renderModal(); render(); return;
+      }
       const dados = { trem_id: M.tremId, vagao: M.pos, materiais: mats, por: DB.me.id, quando: new Date().toISOString() };
       PMAT.m.set(pmatK(M.tremId, M.pos), dados); pmatGuardar();
       enviar({ tabela: 'planos_materiais', acao: 'upsert', onConflict: 'trem_id,vagao', dados, desc: 'Materiais do técnico de planos · ' + M.pos });
