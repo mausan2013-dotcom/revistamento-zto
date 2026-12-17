@@ -763,7 +763,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.85';
+const VERSAO = '2.86';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -5372,7 +5372,7 @@ async function exportarNF() {
 const RET_MOT = [
   ['Trinca em longarina / batente', /longarina|batente|\bbd\b|\bbt\b|alma da|fratura na estrutura/, '#1b5fa8'],
   ['Rodeiro / roda (cova, friso, trinca)', /rodeiro|friso|cova|cascalh|pista de rolagem|bandagem|truque guiado|\brod\b|roda/, '#e0701f'],
-  ['Amparo balanço / chapa de manganês', /amparo|anparo|ampara|manganes|chapa ab|apara balan/, '#1f8a6a'],
+  ['Amparo balanço / chapa de manganês', /amparo|anparo|ampara|manganes|chapa (d[aeo] )?ab\b|apara balan/, '#1f8a6a'],
   ['Prato pião / travessa', /prato (do )?pi|pino t|travessa|oblongo/, '#7b4fb3'],
   ['Rolamento / adaptador', /rolamento|retentor|adaptador|adptador|graxa/, '#2ea3e3'],
   ['Engate / ACT / abraçadeira', /engate|abracadeira|bracadeira|\bact\b|castanha|chaveta/, '#c9a100'],
