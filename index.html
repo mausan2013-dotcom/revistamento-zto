@@ -846,7 +846,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.87';
+const VERSAO = '2.88';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -4795,7 +4795,7 @@ function tvMostrar(i, chave) {
 }
 function tvPausar() { TV.pausa = !TV.pausa; $('tv')?.classList.toggle('tv-pausa', TV.pausa); clearTimeout(TV.timer); if (!TV.pausa) tvMostrar(TV.i + 1); else toast('⏸ Pausado: toque de novo para continuar'); }
 function tvTela(k) {
-  const todas = linhasHist(), semClima = todas.filter(r => !porClima(r)), hoje = isoData(new Date()), mes = hoje.slice(0, 7);
+  const todas = linhasHist(), semClima = todas.filter(r => !foraAder(r)), hoje = isoData(new Date()), mes = hoje.slice(0, 7);
   const num = (r, v, d = '', cls = '') => `<div class="tv-num ${cls}"><div class="r">${r}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   const pctTxt = a => a.total ? pct1(a.insp, a.total) + '%' : '–';
   if (k === 'alerta') {
@@ -4826,7 +4826,7 @@ function tvTela(k) {
         : '<p class="tv-big" style="font-size:44px;color:var(--muted)">Nenhum trem em revista agora</p>'}</div>`;
   }
   if (k === 'hoje') {
-    const rs = todas.filter(r => r.dataISO === hoje), A = agrega(rs), Ad = agrega(rs.filter(r => !porClima(r))), ok = Ad.ader >= META_ADER, vivos = atuais();
+    const rs = todas.filter(r => r.dataISO === hoje), A = agrega(rs), Ad = agrega(rs.filter(r => !foraAder(r))), ok = Ad.ader >= META_ADER, vivos = atuais();
     return `<h2>📅 Resumo de hoje</h2><p class="tv-sub">${dataBR(new Date())} · trens já fechados hoje, de todos os turnos</p>
       <div class="tv-grade">${num('Trens revistados', fmt(A.nRev), A.nNao + ' não revistado(s)')}${num('Vagões inspecionados', fmt(A.insp), 'de ' + fmt(A.total) + ' nos trens')}
       ${num('Aderência do dia', pctTxt(Ad), 'meta ' + META_ADER + '%', Ad.total ? (ok ? 'bom' : 'ruim') : '')}${num('Em revista agora', fmt(vivos.length), vivos.reduce((a, t) => a + inspecionados(t), 0) + ' vagões já vistos')}
@@ -5220,7 +5220,7 @@ function trensDoTurno(rs, sapata) {
 function progEquipes() {
   const todas = linhasHist(), rows = filtrar(todas), A = agrega(rows), sapata = MAT.sapata?.nome;
   const TT = 'ABCD'.split('').map(t => { const rs = rows.filter(r => r.turno === t), rv = rs.filter(r => r.rev && r.durMin > 0);
-    return { t, rs, A: agrega(rs), Ad: agrega(rs.filter(r => !porClima(r))), com: rv.filter(r => r.nDesv), sem: rv.filter(r => !r.nDesv), sap: rs.reduce((a, r) => a + (r.mats[sapata] || 0), 0) }; });
+    return { t, rs, A: agrega(rs), Ad: agrega(rs.filter(r => !foraAder(r))), com: rv.filter(r => r.nDesv), sem: rv.filter(r => !r.nDesv), sap: rs.reduce((a, r) => a + (r.mats[sapata] || 0), 0) }; });
   const duo = (lista, cor) => `<div class="duo"><div><h3>Tempo médio</h3>${colunas(TT.map(x => ({ rot: x.t, v: media(x[lista]), tip: `Turno ${x.t}: ${dur(media(x[lista]))} em ${x[lista].length} trens` })), { cor, meta: META_MIN, rotMeta: 'meta ' + META_MIN + ' min', fmtV: durC, alt: 130 })}</div>
     <div><h3>Trens</h3>${colunas(TT.map(x => ({ rot: x.t, v: x[lista].length, tip: `Turno ${x.t}: ${x[lista].length} trens` })), { cor, alt: 130 })}</div></div>`;
   return `${barraFiltros(todas)}
@@ -5306,7 +5306,7 @@ async function printAderencia() {
     if (n > 35) { r.classList.add('denso'); const xs = r.querySelector('.xs'), sp = [...(xs?.children || [])].map(x => x.textContent.trim()).filter(Boolean);
       if (xs && sp.length) xs.outerHTML = `<div class="xs-pontas"><span>${esc(sp[0])}</span><span>${esc(sp[sp.length - 1])}</span></div>`; } });
   // datas das pontas: primeira e última do período (dias com trem)
-  box.querySelectorAll('.xs-pontas').forEach(x => { const d = Object.keys(porChave(filtrar(linhasHist().filter(r => !porClima(r))), r => r.dataISO)).sort(); if (d.length) x.innerHTML = `<span>${diaRot(d[0])}</span><span>${diaRot(d[d.length - 1])}</span>`; });
+  box.querySelectorAll('.xs-pontas').forEach(x => { const d = Object.keys(porChave(filtrar(linhasHist().filter(r => !foraAder(r))), r => r.dataISO)).sort(); if (d.length) x.innerHTML = `<span>${diaRot(d[0])}</span><span>${diaRot(d[d.length - 1])}</span>`; });
   const topo = box.querySelector('.rep-topo'); if (topo) topo.innerHTML = `<div><h2>Revistamento ZTO · Report de passagens de trens</h2><span>Período: ${esc(nomePer)}${F.turno !== 'todos' ? ' · turno ' + F.turno : ''}${F.linha !== 'todas' ? ' · ' + F.linha : ''} · trens não revistados por condições climáticas ou composição na linha do carregado fora do cálculo</span></div><b>Gerado em ${dataBR(new Date())}/${new Date().getFullYear()} ${agora()}</b>`;
   document.body.appendChild(box);
   // termômetro de aderência: o html2canvas cortava o lado direito do SVG; vira imagem de tamanho fixo (cores já resolvidas) antes do print
@@ -5324,8 +5324,12 @@ async function printAderencia() {
 }
 // regra da aderência: trem não revistado por condições climáticas não entra no cálculo
 const porClima = r => !r.rev && /clim|passou na linha do carregado/i.test(r.motivoNao || '');
+// v2.88 (pedido de 17/12/2026): em dez/2026 a companhia passou mais trens sem revistar por estratégia de produção. De 01/12 a 31/12/2026 os trens não revistados
+// por "Desvios operacionais" ou "Outro" também ficam fora da aderência. Não aparece no painel: as notas e contagens de "clima" seguem usando só porClima.
+const ADER_EXCL_PER = [['2026-12-01', '2026-12-31', /^(desvios? operacion|outro)/i]];
+const foraAder = r => porClima(r) || (!r.rev && ADER_EXCL_PER.some(([a, b, re]) => r.dataISO >= a && r.dataISO <= b && re.test(semAcento(String(r.motivoNao || '')).trim())));
 function progAderencia() {
-  const base = linhasHist(), clima = filtrar(base).filter(porClima).length, todas = base.filter(r => !porClima(r)), rows = filtrar(todas), A = agrega(rows), ano = anoF(), [ini, fim, nomePer] = periodoDe(F.per);
+  const base = linhasHist(), clima = filtrar(base).filter(porClima).length, todas = base.filter(r => !foraAder(r)), rows = filtrar(todas), A = agrega(rows), ano = anoF(), [ini, fim, nomePer] = periodoDe(F.per);
   const hojeISO = isoData(new Date()), perdasHoje = filtrar(todas, true).filter(r => r.dataISO === hojeISO).reduce((a, r) => a + r.falt, 0);
   const meses = mesesDoAno(filtrar(todas, true), ano).map(m => { const a = agrega(m.rows); return { rot: m.rot, v: a.total ? a.ader : 0, tip: `${m.rot}: ${a.total ? pct1(a.insp, a.total) + '% (' + fmt(a.insp) + ' de ' + fmt(a.total) + ')' : 'sem trens'}` }; });
   // todos os dias do período (até hoje), com ou sem trem, como no report
@@ -5566,7 +5570,7 @@ function freioAno(ano) {
   return ev.filter(e => e.mes.startsWith(ano) && passaInd(e));
 }
 function indMetricas(rs, fr, ap) {
-  const A = agrega(rs), Ad = agrega(rs.filter(r => !porClima(r))), cr = rs.filter(r => r.rev && r.durMin > 0), dentro = cr.filter(r => r.durMin <= META_MIN).length, sapata = MAT.sapata?.nome;
+  const A = agrega(rs), Ad = agrega(rs.filter(r => !foraAder(r))), cr = rs.filter(r => r.rev && r.durMin > 0), dentro = cr.filter(r => r.durMin <= META_MIN).length, sapata = MAT.sapata?.nome;
   const vd = k => fr ? new Set(fr.filter(e => e.k === k).map(e => normVag(e.c))).size : null;
   return { n: A.n, rev: A.nRev, nao: A.nNao, pRev: A.n ? A.nRev / A.n * 100 : null, porDia: A.nRev ? A.porDia : null,
     clima: rs.filter(porClima).length, total: Ad.total, insp: A.insp, falt: Ad.falt, ader: Ad.total ? Ad.ader : null, vagTrem: A.nRev ? A.vagTrem : null,
