@@ -583,6 +583,89 @@ div.campo { display: block; margin-bottom: 10px; font-size: 13px; font-weight: 7
 .para-print .rep-planos { display: flex !important; flex-direction: column; }
 .para-print .rcard .rv { font-size: 30px; } .para-print .rcard { padding: 12px 16px; }
 .obs-tec { margin-top: 4px; font-size: 12px; color: var(--ink); background: var(--bg); border-left: 3px solid var(--info); padding: 3px 6px; border-radius: 3px; white-space: normal; }
+/* v2.87 Minha rotina (classes rt-) */
+.rt-abas { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.rt-aba { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.rt-aba.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.rt-n { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; line-height: 18px; text-align: center; vertical-align: middle; }
+.rt-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.rt-topo h2 { margin: 0; font-size: 20px; color: var(--title); font-weight: 800; }
+.rt-topo .btn { margin-left: auto; }
+.nota.rt-priv { border-left-color: var(--ok); }
+.nota.rt-priv b, .nota b { color: var(--title); }
+.rt-kpi.rt-bad .v { color: var(--bad); } .rt-kpi.rt-warn .v { color: var(--warn); } .rt-kpi.rt-ok .v { color: var(--ok); }
+.rt-rot { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; align-self: center; margin-right: 2px; }
+.rt-item { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--card); margin-bottom: 8px; min-width: 0; }
+.rt-item.rt-p-urgente { border-left-color: var(--bad); } .rt-item.rt-p-alta { border-left-color: var(--warn); } .rt-item.rt-p-normal { border-left-color: var(--accent); }
+.rt-item.rt-realce { box-shadow: 0 0 0 2px var(--warn); }
+.rt-t { font-weight: 700; color: var(--title); }
+.rt-det { font-size: 14px; margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rt-tags { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 0; }
+.rt-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.rt-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.rt-feito { opacity: .72; } .rt-feito .rt-t { text-decoration: line-through; }
+.rt-hist { font-size: 12px; color: var(--muted); margin: 6px 0 0; padding-left: 16px; }
+.btn.rt-lnk { border-color: transparent; background: none; color: var(--info); padding: 0 6px; }
+.btn.rt-apagar { color: var(--bad); }
+.rt-vazio { text-align: center; color: var(--muted); padding: 24px 12px; font-size: 14px; }
+.rt-vg { font-family: ui-monospace, Menlo, monospace; font-weight: 800; letter-spacing: .3px; }
+.rt-chegada { margin-top: 8px; background: var(--warn-bg); color: var(--warn); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 14px; font-weight: 600; }
+.rt-chegada.vista { background: var(--bg); color: var(--muted); font-weight: 400; }
+.rt-alerta { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; background: var(--warn-bg); color: var(--ink); border-left: 4px solid var(--warn); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 14px; margin: 0 0 10px; }
+.rt-alerta .rt-tx { flex: 1 1 260px; } .rt-alerta .rt-tx b { color: var(--warn); } .rt-alerta .rt-ic { font-size: 20px; }
+.rt-etapas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
+.rt-etapa { text-align: center; font-size: 12px; font-weight: 700; padding: 5px 4px; border-radius: var(--radius-sm); background: var(--track); color: var(--muted); line-height: 1.25; }
+.rt-etapa small { display: block; font-weight: 600; font-size: 11px; opacity: .85; }
+.rt-etapa.on { background: var(--primary); color: var(--primary-ink); }
+@media (min-width: 1000px) { .rt-duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; align-items: start; } }
+.rt-rec { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--card); margin-bottom: 8px; }
+.rt-rec.nl { border-left: 4px solid var(--accent); }
+.rt-cab { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.rt-cab b { color: var(--title); font-size: 14px; }
+.rt-txt { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rt-rec details { margin-top: 8px; font-size: 13px; } .rt-rec summary { cursor: pointer; color: var(--info); font-weight: 700; }
+.rt-rec ul { margin: 6px 0 0; padding-left: 0; list-style: none; columns: 2; } .rt-rec li { margin: 2px 0; }
+.rt-cad-grid { display: grid; gap: 12px; }
+@media (min-width: 900px) { .rt-cad-grid { grid-template-columns: 320px minmax(0, 1fr); align-items: start; } }
+@media (max-width: 899px) { .rt-cad-grid .rt-folha { order: -1; } }
+.rt-cad-lado .card:last-child { margin-bottom: 0; }
+.rt-cal-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.rt-cal-cab b { color: var(--title); text-transform: capitalize; }
+.rt-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.rt-cal i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); }
+.rt-dia { position: relative; border: 1px solid transparent; background: none; border-radius: var(--radius-sm); padding: 6px 0 11px; font-weight: 600; cursor: pointer; color: var(--ink); font-size: 15px; }
+.rt-dia:hover { border-color: var(--line); }
+.rt-dia.hoje { border-color: var(--accent); color: var(--title); font-weight: 800; }
+.rt-dia.sel { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.rt-dia.tem::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--warn); }
+.rt-dia.sel.tem::after { background: var(--primary-ink); }
+.rt-pt { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); vertical-align: middle; margin-right: 4px; }
+.rt-folha { margin-bottom: 0; }
+.rt-folha-cab { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rt-folha-cab div { flex: 1; text-align: center; line-height: 1.25; } .rt-folha-cab b { display: block; color: var(--title); font-size: 17px; }
+.rt-pautado { display: block; width: 100%; min-height: 448px; resize: vertical; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 28px 14px 28px 46px; font: inherit; font-size: 16px; line-height: 28px; color: var(--ink); outline: none;
+  background-color: var(--card); background-attachment: local;
+  background-image: linear-gradient(90deg, transparent 36px, rgba(198, 40, 40, .35) 36px, rgba(198, 40, 40, .35) 37px, transparent 37px), repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--line) 27px, var(--line) 28px); }
+.rt-pautado:focus { border-color: var(--accent); }
+.rt-folha-pe { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.rt-cad-lista { list-style: none; padding: 0; margin: 8px 0 0; }
+.rt-cad-lista button { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 2px; cursor: pointer; font-size: 13px; color: var(--ink); }
+.rt-cad-lista b { color: var(--title); margin-right: 6px; }
+.rt-erro { color: var(--bad); font-size: 13px; font-weight: 700; margin: 4px 0 0; min-height: 1em; }
+.rt-opc { font-weight: 400; }
+.rt-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0 10px; } .rt-tipos .radio { margin: 0; }
+label.campo textarea.rt-ta { font-family: inherit; font-size: 16px; min-height: 90px; }
+.rt-check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0 10px; cursor: pointer; } .rt-check input { width: 20px; height: 20px; }
+.rt-rec-campo { margin-left: 28px; }
+@media (max-width: 560px) {
+  .rt-abas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .rt-aba { padding: 5px 1px 6px; font-size: 10.5px; letter-spacing: -.2px; border-radius: var(--radius-sm); position: relative; white-space: nowrap; overflow: visible; }
+  .rt-aba .rt-aic { display: block; font-size: 17px; line-height: 1.2; }
+  .rt-aba .rt-n { position: absolute; top: -6px; right: -2px; }
+  .rt-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px; } .rt-kpis.rt-k3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .rt-kpis .kpi { padding: 8px 6px; text-align: center; } .rt-kpis .kpi .r { font-size: 10px; letter-spacing: 0; min-height: 2.4em; } .rt-kpis .kpi .v { font-size: 22px; } .rt-kpis .kpi .d { display: none; }
+  .rt-topo h2 { font-size: 18px; } .rt-topo .btn { min-height: 38px; padding: 0 12px; font-size: 14px; }
+}
 </style>
 <div id="marca-versao" aria-hidden="true"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -763,7 +846,7 @@ const RECURSOS = { arvoreFalhas: false };
 // =====================================================================
 // Revistamento ZTO — app ligado ao Supabase
 // =====================================================================
-const VERSAO = '2.86';
+const VERSAO = '2.87';
 { const mv = document.getElementById('marca-versao'); if (mv) mv.textContent = 'Revistamento ZTO · v' + VERSAO; }
 const SUPA_URL = 'https://gwcmzteubaiuaqkqfgqw.supabase.co';
 const SUPA_CHAVE = 'sb_publishable_b6kHwbd0Q2sUofuRo00kDA_UNlEtnuU';   // chave pública (as regras de acesso ficam no servidor)
@@ -1534,6 +1617,7 @@ async function montarDados() {
   await carregarPendentes();
   await carregarDedicados();
   await carregarMatPlanos();
+  await carregarRotina();
   await carregarNotasTec();
   await carregarNotasBaixa();
   await carregarCamTec();
@@ -1942,15 +2026,458 @@ function entrarDemo() {
   PEND.mapa = { [vC[0].cod]: [{ plano: 'Vagão Dual', prioridade: 'Alto' }], [vC[56].cod]: [{ plano: 'Insp. Avaria DDV', prioridade: '' }], [vK[29].cod]: [{ plano: 'Insp. Long HPT', prioridade: 'Alto' }] };
   S.eq[tt] = [{ n: 1, membros: ['d1', 'd2'] }, { n: 2, membros: ['d3', 'd4', 'd5'] }, { n: 3, membros: ['d6', 'd7'] }, { n: 4, membros: ['d8', 'd9', 'd10'] }];
   S.eqSalvo[tt] = true; S.eqSujo[tt] = false; S.turnoVer = tt; S.verTec = null; S.valTrem = null; S.apoio = null; S.modal = null; S.novo = null;
+  rotDemo();
+}
+
+// ---------- v2.87 (SQL 66): Minha rotina, do supervisor e do programador ----------
+// Pendências, caderno, vagões e materiais: privados de verdade (regra no banco: só o dono lê e altera).
+// Recados: compartilhados, com público e quem leu; os programadores também veem os recados dos turnos.
+// A chegada do vagão acompanhado é calculada aqui, pelos trens registrados (DB.trens), depois do "desde" e do último "ciente".
+const ROT = { pend: [], cad: {}, vag: [], mat: [], rec: [], lidos: [], em: 0, sql: true, carregando: false, dono: null,
+  tentEm: 0, vista: 'pend', fPend: 'abertas', fTipo: 'tudo', fCentro: 'todos', fVag: 'ativos', fMat: 'aberto', fRec: 'todos', cadDia: null, cadMes: null, cadBusca: '', realce: null };
+const ROT_CENTROS = ['CZTO', 'CTAG', 'CTEO'];
+const ROT_PRIOS = [['urgente', 'Urgente', 'bad'], ['alta', 'Alta', 'warn'], ['normal', 'Normal', 'info'], ['baixa', 'Baixa', 'neu']];
+const ROT_PRIO_ORD = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
+const ROT_PARA = [['todos', 'Todos'], ['sup', 'Supervisores'], ['prog', 'Programadores'], ['A', 'Turno A'], ['B', 'Turno B'], ['C', 'Turno C'], ['D', 'Turno D']];
+const ROT_ETAPAS = [['pedido', 'Pedido', 'pedido_em'], ['transito', 'Em trânsito', 'transito_em'], ['recebido', 'Recebido', 'recebido_em']];
+const ROT_DSEM = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const ROT_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const rotPode = () => ['supervisor', 'programador'].includes(DB.me?.perfil);
+const rotParaTx = k => (ROT_PARA.find(x => x[0] === k) || [, k])[1];
+const rotNome1 = id => (C(id).nome || '—').split(' ')[0];
+const rotPapelTx = p => p?.perfil === 'supervisor' ? 'Supervisor' + (p.turno ? ' · Turno ' + p.turno : '') : p?.perfil === 'programador' ? 'Programador' : '';
+const rotHoje = () => isoData(new Date());
+const rotDif = s => Math.round((deISO(s) - deISO(rotHoje())) / 864e5);
+const rotDDMM = s => s.slice(8, 10) + '/' + s.slice(5, 7);
+const rotSomaDia = (s, n) => { const d = deISO(s); d.setDate(d.getDate() + n); return isoData(d); };
+const rotQuando = iso => { if (!iso) return '—'; const d = new Date(iso), off = Math.round((deISO(isoData(d)) - deISO(rotHoje())) / 864e5), h = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  return off === 0 ? 'hoje ' + h : off === -1 ? 'ontem ' + h : dataBR(d) + ' ' + h; };
+const rotOp = o => /^rotina_/.test(o.tabela || '') || o.fn === 'rotina_passar';
+const rotGuardar = () => { if (!DEMO) lsGravar('rzto_rot', { me: DB.me?.id, pend: ROT.pend, cad: ROT.cad, vag: ROT.vag, mat: ROT.mat, rec: ROT.rec, lidos: ROT.lidos, em: ROT.em }); };
+function rotRestaurar() {
+  const c = lsLer('rzto_rot', null); if (!c || c.me !== DB.me?.id) return;
+  Object.assign(ROT, { pend: c.pend || [], cad: c.cad || {}, vag: c.vag || [], mat: c.mat || [], rec: c.rec || [], lidos: c.lidos || [], dono: c.me });
+}
+async function carregarRotina(forcar) {
+  if (DEMO || OFFLINE || !rotPode() || ROT.carregando) return;
+  if (ROT.dono !== DB.me.id) { Object.assign(ROT, { pend: [], cad: {}, vag: [], mat: [], rec: [], lidos: [], em: 0, dono: DB.me.id }); rotRestaurar(); }
+  const naTela = S.aba[S.papel] === 'rotina' && !S.home;
+  if (!forcar && Date.now() - ROT.em < (naTela ? 60e3 : 5 * 60e3)) return;
+  if (FILA.some(rotOp) || ROT_CAD.p) return;                       // alteração ainda no aparelho: não passa por cima
+  ROT.carregando = true;
+  try {
+    const eu = DB.me.id, d60 = isoData(new Date(Date.now() - 60 * 864e5));
+    const [pend, cad, vag, mat, rec] = await Promise.all([
+      tudo(() => sb.from('rotina_pend').select('*').eq('dono', eu).or(`status.neq.concluida,feito_em.gte.${d60}`).order('id')),
+      tudo(() => sb.from('rotina_caderno').select('dia,texto,atualizado_em').eq('dono', eu).order('dia')),
+      tudo(() => sb.from('rotina_vag').select('*').eq('dono', eu).or(`ativo.eq.true,fim.gte.${d60}`).order('id')),
+      tudo(() => sb.from('rotina_mat').select('*').eq('dono', eu).or(`status.neq.recebido,recebido_em.gte.${d60}`).order('id')),
+      tudo(() => sb.from('rotina_rec').select('*').or(`fixo.eq.true,criado_em.gte.${d60}`).order('id'))
+    ]);
+    const ids = rec.map(r => r.id), lotes = [];
+    for (let i = 0; i < ids.length; i += 100) lotes.push(ids.slice(i, i + 100));
+    const lidos = (await Promise.all(lotes.map(l => tudo(() => sb.from('rotina_lidos').select('recado_id,quem,quando').in('recado_id', l).order('recado_id').order('quem'))))).flat();
+    if (FILA.some(rotOp) || ROT_CAD.p) return;                     // mexeram enquanto lia
+    Object.assign(ROT, { pend, vag, mat, rec, lidos, cad: Object.fromEntries(cad.filter(r => r.texto.trim()).map(r => [r.dia, { texto: r.texto, at: r.atualizado_em }])), em: Date.now(), sql: true, falhou: false });
+    rotGuardar();
+  } catch (e) {
+    if (/relation|does not exist|schema cache|PGRST205|42P01/i.test(String(e?.message || '') + (e?.code || ''))) Object.assign(ROT, { sql: false, em: Date.now() });
+    else { ROT.falhou = true; console.warn('carregarRotina', e); }
+  } finally { ROT.carregando = false; }
+}
+// ---- regras ----
+const rotEu = () => DB.me?.id;
+const rotFiltroCentro = x => !ehProg() || ROT.fCentro === 'todos' || x.centro === ROT.fCentro || x.origem === ROT.fCentro || x.destino === ROT.fCentro;
+const rotMeus = k => ROT[k].filter(x => x.dono === rotEu() && rotFiltroCentro(x));
+const rotAtrasada = p => p.status !== 'concluida' && rotDif(p.prazo) < 0;
+const rotPrazo = p => { if (p.status === 'concluida') return null; const d = rotDif(p.prazo);
+  return d < 0 ? ['bad', `Atrasada ${-d} dia${d < -1 ? 's' : ''}`] : d === 0 ? ['warn', 'Vence hoje'] : d === 1 ? ['neu', 'Vence amanhã'] : ['neu', 'Prazo ' + rotDDMM(p.prazo)]; };
+const rotPessoas = () => DB.colab.filter(c => c.status === 'ativo' && ['supervisor', 'programador'].includes(c.perfil));
+const rotDest = r => rotPessoas().filter(p => p.id !== r.autor && (r.para === 'todos' || (r.para === 'sup' && p.perfil === 'supervisor') || (r.para === 'prog' && p.perfil === 'programador') || (p.perfil === 'supervisor' && p.turno === r.para)));
+const rotTurnoRec = r => ['A', 'B', 'C', 'D'].includes(r.para);
+const rotVejo = r => r.autor === rotEu() || rotDest(r).some(p => p.id === rotEu()) || (rotTurnoRec(r) && ehProg()) || (r.para === 'todos' && rotPode());
+const rotRecs = () => ROT.rec.filter(rotVejo);
+const rotLeu = (r, q = rotEu()) => r.autor === q || ROT.lidos.some(l => l.recado_id === r.id && l.quem === q);
+const rotNaoLidos = () => rotRecs().filter(r => !rotLeu(r));
+// chegada: trens registrados depois do "desde" que trazem o vagão; "visto" = até o último ciente
+let ROT_IDX = { ref: null, n: -1, m: new Map() };
+function rotIndice() {
+  const lim = ROT.vag.reduce((x, v) => Math.min(x, Date.parse(v.desde) || 0), Date.now());
+  if (ROT_IDX.ref !== DB.trens || ROT_IDX.n !== DB.trens.length || ROT_IDX.lim !== lim) {
+    const m = new Map();
+    DB.trens.forEach(t => { const ms = Date.parse(t.criadoEm) || 0; if (ms <= lim) return;
+      t.vagoes.forEach((c, i) => { const k = normCod(c || ''); if (!m.has(k)) m.set(k, []); m.get(k).push({ t, i, ms }); }); });
+    ROT_IDX = { ref: DB.trens, n: DB.trens.length, m, lim };
+  }
+  return ROT_IDX.m;
+}
+function rotChegadas(v) {
+  const desde = Date.parse(v.desde) || 0, visto = Date.parse(v.visto_em) || 0;
+  return (rotIndice().get(normCod(v.cod)) || []).filter(x => x.ms > desde).sort((a, b) => a.ms - b.ms)
+    .map(({ t, i, ms }) => ({ trem: t.prefixo, linha: t.linha, pos: t.posFicha ? t.posFicha[i] : i + 1, ms, quando: new Date(ms).toISOString(), visto: ms <= visto }));
+}
+const rotChegNovas = () => ROT.vag.filter(v => v.dono === rotEu() && v.ativo).flatMap(v => { const n = rotChegadas(v).filter(c => !c.visto); return n.length ? [{ v, c: n[n.length - 1] }] : []; });
+const rotAvisos = () => !rotPode() || !ROT.sql ? 0 : ROT.pend.filter(p => p.dono === rotEu() && rotAtrasada(p)).length + rotChegNovas().length + rotNaoLidos().length;
+// ---- gravação (no aparelho na hora; a fila envia) ----
+const rotEnv = (tabela, acao, dados, id, desc) => enviar({ tabela, acao, dados, ...(id ? { filtro: [['id', 'eq', id]] } : {}), desc });
+const rotAchar = (k, id) => ROT[k].find(x => x.id === id);
+function rotMudar(k, id, dados, desc) { const x = rotAchar(k, id); if (!x) return; Object.assign(x, dados); rotEnv('rotina_' + k, 'update', dados, id, desc); rotGuardar(); }
+// caderno: salva 1,5 s depois da última tecla (e ao sair do campo)
+const ROT_CAD = { t: null, p: null };
+function rotCadSalvarJa() {
+  clearTimeout(ROT_CAD.t); const p = ROT_CAD.p; ROT_CAD.p = null; if (!p) return;
+  enviar({ tabela: 'rotina_caderno', acao: 'upsert', onConflict: 'dono,dia', dados: { dono: rotEu(), dia: p.dia, texto: p.texto }, desc: 'Caderno de ' + rotDDMM(p.dia) });
+  rotGuardar(); const s = $('rt-cad-st'); if (s) s.textContent = p.texto.trim() ? 'Salvo ' + rotQuando(new Date().toISOString()) : 'Folha em branco';
+}
+addEventListener('visibilitychange', () => { if (document.hidden) rotCadSalvarJa(); });
+// ---- telas ----
+const rotChip = (v, rot, on, act = 'rot-f') => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(v)}">${rot}</button>`;
+const rotKpi = (r, v, d, cls = '') => `<div class="kpi rt-kpi ${cls}"><div class="r">${r}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+const rotPriv = (txt, tit = 'Só você vê esta lista.') => `<p class="nota rt-priv">🔒 <b>${tit}</b> ${txt}</p>`;
+const rotTopo = (tit, act, rot) => `<div class="rt-topo"><h2>${tit}</h2>${act ? `<button class="btn primary" data-act="${act}">${rot}</button>` : ''}</div>`;
+const rotCentroChips = () => ehProg() ? `<div class="chips"><span class="rt-rot">Centro</span>${rotChip('fCentro:todos', 'Todos', ROT.fCentro === 'todos')}${ROT_CENTROS.map(c => rotChip('fCentro:' + c, c, ROT.fCentro === c)).join('')}</div>` : '';
+function rotFaixa(aba, inicio) {
+  if (!rotPode() || !['sup', 'prog'].includes(S.papel) || aba === 'tv' || (aba === 'rotina' && !inicio)) return '';
+  return rotChegNovas().map(({ v, c }) => `<div class="rt-alerta"><span class="rt-ic">🚆</span><div class="rt-tx"><b>Vagão que você acompanha chegou.</b> <span class="rt-vg">${esc(v.cod)}</span> no trem <b>${esc(c.trem)}</b>, posição ${c.pos}${c.linha ? ', ' + esc(c.linha) : ''}, ${rotQuando(c.quando)}.<br><span class="small muted">Seu motivo: ${esc(v.motivo)}</span></div><button class="btn sm" data-act="rot-ver-vag" data-v="${v.id}">Ver</button><button class="btn sm primary" data-act="rot-ciente" data-v="${v.id}">Ciente</button></div>`).join('');
+}
+function vistaRotina() {
+  if (!rotPode()) return '<div class="card muted">A Minha rotina é do supervisor e do programador.</div>';
+  if (!DEMO && !ROT.sql) return '<div class="card"><h2>Minha rotina</h2><p class="muted">A tela já está no app, mas o banco ainda não foi preparado. Falta rodar o <b>SQL 66</b> (minha rotina).</p></div>';
+  // recarga ao abrir a tela: no máximo uma tentativa a cada 30 s (sem sinal, offline ou com fila não entra em laço) e só redesenha se chegou dado novo
+  if (!DEMO && Date.now() - ROT.em > 60e3 && !ROT.carregando && Date.now() - (ROT.tentEm || 0) > 30e3) { ROT.tentEm = Date.now(); const em0 = ROT.em;
+    setTimeout(async () => { await carregarRotina(true); if (ROT.em !== em0 && !digitando() && !S.modal && S.aba[S.papel] === 'rotina') render(true); }); }
+  if (!DEMO && !ROT.em && !ROT.pend.length && !ROT.rec.length) return `<div class="card muted">${ROT.falhou || OFFLINE ? 'Não consegui carregar a sua rotina agora (sem sinal ou modo offline). O app tenta de novo sozinho.' : 'Carregando a sua rotina…'}</div>`;
+  const atr = ROT.pend.filter(p => p.dono === rotEu() && rotAtrasada(p)).length, nv = rotChegNovas().length, nl = rotNaoLidos().length;
+  const n = k => k ? ` <span class="rt-n">${k}</span>` : '';
+  const abas = [['pend', '☑️', 'Pendências', atr], ['cad', '📓', 'Caderno', 0], ['vag', '🚃', 'Vagões', nv], ['mat', '📦', 'Materiais', 0], ['rec', '💬', 'Recados', nl]]
+    .map(([k, ic, l, c]) => `<button class="rt-aba ${ROT.vista === k ? 'on' : ''}" data-act="rot-vista" data-v="${k}"><span class="rt-aic" aria-hidden="true">${ic}</span> ${l}${n(c)}</button>`).join('');
+  const faixa = rotChegNovas().map(({ v, c }) => `<div class="rt-alerta"><span class="rt-ic">🚆</span><div class="rt-tx"><b>Vagão que você acompanha chegou.</b> <span class="rt-vg">${esc(v.cod)}</span> no trem <b>${esc(c.trem)}</b>, posição ${c.pos}${c.linha ? ', ' + esc(c.linha) : ''}, ${rotQuando(c.quando)}.<br><span class="small muted">Seu motivo: ${esc(v.motivo)}</span></div>${ROT.vista !== 'vag' ? `<button class="btn sm" data-act="rot-ver-vag" data-v="${v.id}">Ver</button>` : ''}<button class="btn sm primary" data-act="rot-ciente" data-v="${v.id}">Ciente</button></div>`).join('');
+  return `<div class="rt-abas" role="tablist">${abas}</div>${faixa}${{ pend: rotTelaPend, cad: rotTelaCad, vag: rotTelaVag, mat: rotTelaMat, rec: rotTelaRec }[ROT.vista]()}`;
+}
+function rotTelaPend() {
+  const base = rotMeus('pend'), ab = base.filter(p => p.status !== 'concluida'), atr = ab.filter(rotAtrasada), hoje = ab.filter(p => rotDif(p.prazo) === 0);
+  const sem = base.filter(p => p.status === 'concluida' && p.feito_em && Date.now() - Date.parse(p.feito_em) < 7 * 864e5);
+  let l = ROT.fPend === 'abertas' ? ab : ROT.fPend === 'atrasadas' ? atr : ROT.fPend === 'concluidas' ? base.filter(p => p.status === 'concluida') : base;
+  if (ROT.fTipo !== 'tudo') l = l.filter(p => p.tipo === ROT.fTipo);
+  l = [...l].sort((a, b) => (a.status === 'concluida') - (b.status === 'concluida') || a.prazo.localeCompare(b.prazo) || ROT_PRIO_ORD[a.prioridade] - ROT_PRIO_ORD[b.prioridade]);
+  return `${rotTopo('Minhas pendências', 'rot-nova-pend', '+ Nova pendência')}
+    ${rotPriv('Nenhum outro supervisor ou programador consegue ver. A pendência fica aqui até você dar baixa, mesmo depois do prazo. Para deixar com outra pessoa, use <b>Passar para</b>.')}
+    <div class="kpis rt-kpis">${rotKpi('Abertas', ab.length, 'tarefas e pontos de atenção')}${rotKpi('Atrasadas', atr.length, 'prazo já passou', atr.length ? 'rt-bad' : '')}${rotKpi('Vencem hoje', hoje.length, 'até o fim do dia', hoje.length ? 'rt-warn' : '')}${rotKpi('Concluídas', sem.length, 'nos últimos 7 dias', 'rt-ok')}</div>
+    ${rotCentroChips()}
+    <div class="chips">${rotChip('fPend:abertas', `Abertas (${ab.length})`, ROT.fPend === 'abertas')}${rotChip('fPend:atrasadas', `Atrasadas (${atr.length})`, ROT.fPend === 'atrasadas')}${rotChip('fPend:concluidas', 'Concluídas', ROT.fPend === 'concluidas')}${rotChip('fPend:todas', 'Todas', ROT.fPend === 'todas')}</div>
+    <div class="chips">${rotChip('fTipo:tudo', 'Tudo', ROT.fTipo === 'tudo')}${rotChip('fTipo:tarefa', '☑ Tarefas', ROT.fTipo === 'tarefa')}${rotChip('fTipo:atencao', '⚠ Pontos de atenção', ROT.fTipo === 'atencao')}</div>
+    ${l.length ? l.map(rotItemPend).join('') : `<div class="card rt-vazio">${ROT.fPend === 'atrasadas' ? 'Nada atrasado. 👍' : 'Nenhuma pendência aqui.'}</div>`}`;
+}
+const rotHistTx = h => h.tipo === 'passada' ? `Passada por ${rotNome1(h.de)} para ${rotNome1(h.para)} ${rotQuando(h.em)}${h.nota ? ': “' + h.nota + '”' : ''}`
+  : h.tipo === 'adiada' ? `Adiada ${rotQuando(h.em)}: de ${rotDDMM(h.de_prazo)} para ${rotDDMM(h.para_prazo)}${h.motivo ? ' (' + h.motivo + ')' : ''}`
+  : h.tipo === 'recado' ? `Publicada nos Recados para ${rotParaTx(h.para)} ${rotQuando(h.em)}` : '';
+function rotItemPend(p) {
+  const pr = ROT_PRIOS.find(x => x[0] === p.prioridade) || ROT_PRIOS[2], pz = rotPrazo(p), feito = p.status === 'concluida';
+  const tags = [p.tipo === 'atencao' ? '<span class="tag warn">⚠ Ponto de atenção</span>' : '<span class="tag neu">☑ Tarefa</span>', `<span class="tag ${pr[2]}">${pr[1]}</span>`,
+    pz ? `<span class="tag ${pz[0]}">${pz[1]}</span>` : '', p.status === 'andamento' ? '<span class="tag info">Em andamento</span>' : '', feito ? `<span class="tag ok">✓ Concluída ${rotQuando(p.feito_em)}</span>` : '',
+    ehProg() ? `<span class="tag neu">${esc(p.centro)}</span>` : '', p.de ? `<span class="tag info">↪ Recebida de ${esc(rotNome1(p.de))}</span>` : ''].join('');
+  const acoes = feito ? `<button class="btn sm" data-act="rot-reabrir" data-v="${p.id}">Reabrir</button>`
+    : `<button class="btn sm ok" data-act="rot-concluir" data-v="${p.id}">✓ Concluir</button>${p.status === 'aberta' ? `<button class="btn sm" data-act="rot-andamento" data-v="${p.id}">Em andamento</button>` : ''}<button class="btn sm" data-act="rot-adiar" data-v="${p.id}">Adiar</button><button class="btn sm" data-act="rot-passar" data-v="${p.id}">↪ Passar para</button><button class="btn sm rt-lnk" data-act="rot-editar-pend" data-v="${p.id}">Editar</button>`;
+  const hist = (p.hist || []).map(rotHistTx).filter(Boolean);
+  return `<div class="rt-item rt-p-${p.prioridade} ${feito ? 'rt-feito' : ''} ${ROT.realce === p.id ? 'rt-realce' : ''}" data-k="rp-${p.id}"><div class="rt-t">${esc(p.titulo)}</div>${p.detalhe ? `<div class="rt-det">${esc(p.detalhe)}</div>` : ''}
+    <div class="rt-tags">${tags}</div>${hist.length ? `<ul class="rt-hist">${hist.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
+    <div class="rt-meta">Criada ${rotQuando(p.criado_em)}</div><div class="rt-acoes">${acoes}</div></div>`;
+}
+// caderno
+const rotCadMeu = d => ROT.cad[d]?.texto || '';
+function rotCal() {
+  const [y, m] = ROT.cadMes.split('-').map(Number), pri = new Date(y, m - 1, 1).getDay(), nd = new Date(y, m, 0).getDate(), hj = dataOp(), cel = Array.from({ length: pri }, () => '<span></span>');
+  for (let d = 1; d <= nd; d++) { const k = `${y}-${pad(m)}-${pad(d)}`; cel.push(`<button class="rt-dia ${k === hj ? 'hoje' : ''} ${k === ROT.cadDia ? 'sel' : ''} ${rotCadMeu(k).trim() ? 'tem' : ''}" data-act="rot-cad-ir" data-v="${k}">${d}</button>`); }
+  return `<div class="rt-cal-cab"><button class="btn sm" data-act="rot-cad-mes" data-v="-1" aria-label="Mês anterior">‹</button><b>${ROT_MESES[m - 1]} ${y}</b><button class="btn sm" data-act="rot-cad-mes" data-v="1" aria-label="Próximo mês">›</button></div>
+    <div class="rt-cal">${'DSTQQSS'.split('').map(x => `<i>${x}</i>`).join('')}${cel.join('')}</div><p class="small muted" style="margin:8px 0 0"><span class="rt-pt"></span>dia com anotação</p>`;
+}
+function rotCadRes() {
+  const q = semAcento(ROT.cadBusca.trim()); if (q.length < 2) return '';
+  const r = Object.entries(ROT.cad).filter(([, f]) => semAcento(f.texto).includes(q)).sort((a, b) => b[0].localeCompare(a[0]));
+  if (!r.length) return '<p class="small muted" style="margin:8px 0 0">Nada encontrado.</p>';
+  return `<ul class="rt-cad-lista">${r.map(([d, f]) => { const l = f.texto.split('\n').find(x => semAcento(x).includes(q)) || ''; return `<li><button data-act="rot-cad-ir" data-v="${d}"><b>${rotDDMM(d)}</b>${esc(l.length > 90 ? l.slice(0, 90) + '…' : l)}</button></li>`; }).join('')}</ul>`;
+}
+function rotTelaCad() {
+  if (!ROT.cadDia) { ROT.cadDia = dataOp(); ROT.cadMes = ROT.cadDia.slice(0, 7); }
+  const f = ROT.cad[ROT.cadDia], dt = deISO(ROT.cadDia), off = Math.round((dt - deISO(dataOp())) / 864e5), ds = ROT_DSEM[dt.getDay()];
+  const rot = off === 0 ? 'Hoje, ' + ds : off === -1 ? 'Ontem, ' + ds : off === 1 ? 'Amanhã, ' + ds : ds[0].toUpperCase() + ds.slice(1);
+  return `<div class="rt-topo"><h2>Meu caderno</h2><button class="btn" data-act="rot-cad-ir" data-v="${dataOp()}">Hoje</button></div>
+    ${rotPriv('As anotações livres do seu dia, uma folha por data. Salva sozinho enquanto você escreve e não entra em nenhum indicador. Uma linha que vira trabalho pode ir para as pendências.', 'Só você lê o seu caderno.')}
+    <div class="rt-cad-grid">
+      <div class="rt-cad-lado"><div class="card">${rotCal()}</div>
+        <div class="card"><label class="campo" style="margin:0">Buscar no caderno<input id="rt-cad-busca" type="search" value="${esc(ROT.cadBusca)}" placeholder="Ex.: chaveta, C63, escala" autocomplete="off"></label><div id="rt-cad-res">${rotCadRes()}</div></div></div>
+      <div class="card rt-folha"><div class="rt-folha-cab"><button class="btn sm" data-act="rot-cad-passo" data-v="-1" aria-label="Dia anterior">‹</button><div><b>${rot}</b><span class="small muted">${dataBR(dt)}/${dt.getFullYear()}</span></div><button class="btn sm" data-act="rot-cad-passo" data-v="1" aria-label="Próximo dia">›</button></div>
+        <textarea id="rt-cad-texto" class="rt-pautado" maxlength="20000" placeholder="Escreva aqui os pontos do dia…" aria-label="Folha do dia ${dataBR(dt)}">${esc(f?.texto || '')}</textarea>
+        <div class="rt-folha-pe"><span class="small muted" id="rt-cad-st">${f?.at ? 'Salvo ' + rotQuando(f.at) : 'Folha em branco'}</span><button class="btn sm" data-act="rot-cad-pend">☑ Virar pendência</button></div>
+        <p class="small muted" style="margin:6px 0 0">Selecione um trecho (ou deixe o cursor na linha) e toque em <b>Virar pendência</b>.</p></div>
+    </div>`;
+}
+// vagões
+function rotTelaVag() {
+  const base = rotMeus('vag'), at = base.filter(v => v.ativo), nv = rotChegNovas().length, l = ROT.fVag === 'ativos' ? at : base.filter(v => !v.ativo);
+  return `${rotTopo('Meus vagões', 'rot-novo-vag', '+ Acompanhar vagão')}
+    ${rotPriv('Marque o vagão e o app avisa quando ele aparecer num trem registrado no sistema, em qualquer turno.')}
+    <div class="kpis rt-kpis rt-k3">${rotKpi('Ativos', at.length, 'vagões em acompanhamento')}${rotKpi('Chegaram', nv, 'aguardando seu ciente', nv ? 'rt-warn' : '')}${rotKpi('Encerrados', base.length - at.length, 'nos últimos 60 dias')}</div>
+    ${rotCentroChips()}
+    <div class="chips">${rotChip('fVag:ativos', `Acompanhando (${at.length})`, ROT.fVag === 'ativos')}${rotChip('fVag:encerrados', 'Encerrados', ROT.fVag === 'encerrados')}</div>
+    ${l.length ? l.sort((a, b) => String(b.desde).localeCompare(String(a.desde))).map(rotItemVag).join('') : `<div class="card rt-vazio">${ROT.fVag === 'ativos' ? 'Nenhum vagão em acompanhamento. Toque em <b>+ Acompanhar vagão</b>.' : 'Nenhum acompanhamento encerrado.'}</div>`}`;
+}
+function rotItemVag(v) {
+  const ch = rotChegadas(v), ult = ch[ch.length - 1];
+  const st = !v.ativo ? `<span class="tag ok">Encerrado ${rotQuando(v.fim)}</span>` : ult && !ult.visto ? '<span class="tag warn">🚆 Chegou</span>' : '<span class="tag neu">Aguardando chegada</span>';
+  const cheg = ch.slice(-5).reverse().map(c => `<div class="rt-chegada ${c.visto ? 'vista' : ''}">🚆 Trem <b>${esc(c.trem)}</b> · posição ${c.pos}${c.linha ? ' · ' + esc(c.linha) : ''} · ${rotQuando(c.quando)}${c.visto ? ' · ciente' : ''}</div>`).join('');
+  const acoes = v.ativo ? `${ult && !ult.visto ? `<button class="btn sm primary" data-act="rot-ciente" data-v="${v.id}">Ciente</button>` : ''}<button class="btn sm" data-act="rot-encerrar-vag" data-v="${v.id}">Encerrar acompanhamento</button>` : `<button class="btn sm" data-act="rot-reativar-vag" data-v="${v.id}">Voltar a acompanhar</button>`;
+  return `<div class="rt-item ${ROT.realce === v.id ? 'rt-realce' : ''}" data-k="rv-${v.id}"><div class="rt-t"><span class="rt-vg">${esc(v.cod)}</span></div>${v.motivo ? `<div class="rt-det">${esc(v.motivo)}</div>` : ''}
+    <div class="rt-tags">${st}${ehProg() ? `<span class="tag neu">${esc(v.centro)}</span>` : ''}</div>${cheg}
+    <div class="rt-meta">Acompanhando desde ${rotQuando(v.desde)}</div><div class="rt-acoes">${acoes}</div></div>`;
+}
+// materiais
+function rotTelaMat() {
+  const base = rotMeus('mat'), ab = base.filter(m => m.status !== 'recebido'), c = k => base.filter(m => m.status === k).length;
+  const l = (ROT.fMat === 'aberto' ? ab : ROT.fMat === 'recebidos' ? base.filter(m => m.status === 'recebido') : base).sort((a, b) => String(b.pedido_em).localeCompare(String(a.pedido_em)));
+  return `${rotTopo('Meus materiais', 'rot-novo-mat', '+ Novo pedido')}
+    ${rotPriv('Solicitação, transferência e entrada ficam num registro só, que anda de <b>Pedido</b> para <b>Em trânsito</b> e <b>Recebido</b>. Não substitui o SAP: serve para você acompanhar o que pediu.')}
+    <div class="kpis rt-kpis rt-k3">${rotKpi('Pedidos', c('pedido'), 'aguardando envio')}${rotKpi('Em trânsito', c('transito'), 'a caminho', c('transito') ? 'rt-warn' : '')}${rotKpi('Recebidos', c('recebido'), 'nos últimos 60 dias', 'rt-ok')}</div>
+    ${rotCentroChips()}
+    <div class="chips">${rotChip('fMat:aberto', `Em aberto (${ab.length})`, ROT.fMat === 'aberto')}${rotChip('fMat:recebidos', 'Recebidos', ROT.fMat === 'recebidos')}${rotChip('fMat:todos', 'Todos', ROT.fMat === 'todos')}</div>
+    ${l.length ? `<div class="rt-duas">${l.map(rotItemMat).join('')}</div>` : '<div class="card rt-vazio">Nada por aqui.</div>'}`;
+}
+function rotItemMat(m) {
+  const i = ROT_ETAPAS.findIndex(e => e[0] === m.status), prox = ROT_ETAPAS[i + 1];
+  const rota = ehProg() ? [m.origem && m.origem + (m.origem_dep ? ' · ' + m.origem_dep : ''), m.destino + (m.destino_dep ? ' · ' + m.destino_dep : '')].filter(Boolean).join(' → ')
+    : [m.origem_dep, m.destino_dep].filter(Boolean).join(' → ');
+  return `<div class="rt-item ${ROT.realce === m.id ? 'rt-realce' : ''}" data-k="rm-${m.id}"><div class="rt-t">${esc(m.descr)} <span class="muted" style="font-weight:600">· ${String(m.qtd).replace('.', ',')} ${esc(m.un)}</span></div>
+    <div class="rt-tags"><span class="tag neu">SAP/SV01 ${esc(m.cod)}</span>${m.reserva ? `<span class="tag neu">Reserva ${esc(m.reserva)}</span>` : ''}${rota ? `<span class="tag info">${esc(rota)}</span>` : ''}</div>
+    ${m.obs ? `<div class="rt-det small muted">${esc(m.obs)}</div>` : ''}
+    <div class="rt-etapas">${ROT_ETAPAS.map(([, l, c], j) => `<div class="rt-etapa ${j <= i ? 'on' : ''}">${l}<small>${m[c] && j <= i ? rotQuando(m[c]) : '—'}</small></div>`).join('')}</div>
+    <div class="rt-acoes">${prox ? `<button class="btn sm ${prox[0] === 'recebido' ? 'ok' : 'primary'}" data-act="rot-avancar" data-v="${m.id}">${prox[0] === 'recebido' ? '✓ Marcar recebido' : 'Marcar em trânsito'}</button>` : ''}${i > 0 ? `<button class="btn sm rt-lnk" data-act="rot-voltar-mat" data-v="${m.id}">Desfazer etapa</button>` : ''}<button class="btn sm rt-lnk" data-act="rot-editar-mat" data-v="${m.id}">Editar</button></div></div>`;
+}
+// recados
+function rotTelaRec() {
+  const vis = rotRecs(), nl = rotNaoLidos();
+  let l = ROT.fRec === 'naolidos' ? nl : ROT.fRec === 'meus' ? vis.filter(r => r.autor === rotEu()) : vis;
+  l = [...l].sort((a, b) => (b.fixo - a.fixo) || String(b.criado_em).localeCompare(String(a.criado_em)));
+  return `${rotTopo('Recados e infos', 'rot-novo-rec', '+ Novo recado')}
+    <p class="nota">👥 <b>Compartilhado.</b> Cada recado aparece só para o público escolhido (todos, supervisores, programadores ou um turno), com o nome de quem escreveu e quem já leu. Os programadores também veem os recados enviados a um turno.</p>
+    <div class="chips">${rotChip('fRec:todos', 'Todos', ROT.fRec === 'todos')}${rotChip('fRec:naolidos', `Não lidos (${nl.length})`, ROT.fRec === 'naolidos')}${rotChip('fRec:meus', 'Enviados por mim', ROT.fRec === 'meus')}
+      ${nl.length ? '<button class="btn sm rt-lnk" data-act="rot-ler-todos">Marcar todos como lidos</button>' : ''}</div>
+    ${l.length ? l.map(rotItemRec).join('') : `<div class="card rt-vazio">${ROT.fRec === 'naolidos' ? 'Tudo lido. 👍' : 'Nenhum recado.'}</div>`}`;
+}
+function rotItemRec(r) {
+  const dest = rotDest(r), leram = dest.filter(p => rotLeu(r, p.id)), lido = rotLeu(r), meu = r.autor === rotEu(), a = C(r.autor);
+  return `<div class="rt-rec ${lido ? '' : 'nl'}" data-k="rr-${r.id}"><div class="rt-cab">${r.fixo ? '📌' : ''}<b>${esc(a.nome)}</b><span class="muted">${esc(rotPapelTx(a))} · ${rotQuando(r.criado_em)}</span>
+      <span class="tag info">Para: ${rotParaTx(r.para)}</span>${lido ? '' : '<span class="tag warn">Novo</span>'}</div>
+    <div class="rt-txt">${esc(r.texto)}</div>
+    <details><summary>Lido por ${leram.length} de ${dest.length}${rotTurnoRec(r) ? ` (supervisor do turno ${r.para})` : ''}</summary><ul>${dest.map(p => `<li>${rotLeu(r, p.id) ? '✓' : '○'} ${esc(p.nome)}</li>`).join('')}</ul></details>
+    <div class="rt-acoes">${lido ? '' : `<button class="btn sm primary" data-act="rot-ler" data-v="${r.id}">Marcar como lido</button>`}${meu ? `<button class="btn sm rt-lnk" data-act="rot-fixar" data-v="${r.id}">${r.fixo ? 'Desafixar' : '📌 Fixar no topo'}</button><button class="btn sm rt-lnk rt-apagar" data-act="rot-apagar-rec" data-v="${r.id}">Apagar</button>` : ''}</div></div>`;
+}
+// ---- janelas (S.modal.tipo = 'rot'; os campos ficam em S.modal.v para sobreviver ao redesenho) ----
+const rotSel = (k, ops, v) => `<select data-rf="${k}">${ops.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+const rotIn = (k, v, extra = '') => `<input data-rf="${k}" value="${esc(v ?? '')}" ${extra}>`;
+const rotBotoes = (rot = 'Salvar', apagar = '') => `<p class="rt-erro">${esc(S.modal.erro || '')}</p><div class="acoes"><button class="btn primary" data-act="rot-salvar">${rot}</button><button class="btn" data-act="fechar">Cancelar</button>${apagar}</div>`;
+function modalRot(M) {
+  const v = M.v, prog = ehProg();
+  if (M.f === 'pend') return `<h3>${M.id ? 'Editar pendência' : 'Nova pendência'}</h3>
+    <div class="rt-tipos">${[['tarefa', '☑ Tarefa'], ['atencao', '⚠ Ponto de atenção']].map(([k, l]) => `<label class="radio"><input type="radio" name="rt-tipo" data-rf="tipo" value="${k}" ${v.tipo === k ? 'checked' : ''}>${l}</label>`).join('')}</div>
+    <label class="campo">O que é${rotIn('titulo', v.titulo, 'maxlength="200" placeholder="Ex.: cobrar retorno da oficina"')}</label>
+    <label class="campo">Detalhes <span class="rt-opc">(opcional)</span><textarea data-rf="detalhe" maxlength="2000" class="rt-ta">${esc(v.detalhe)}</textarea></label>
+    <div class="linha-campos"><label class="campo">Prioridade${rotSel('prioridade', ROT_PRIOS.map(x => [x[0], x[1]]), v.prioridade)}</label><label class="campo">Prazo${rotIn('prazo', v.prazo, 'type="date"')}</label>${prog ? `<label class="campo">Centro${rotSel('centro', ROT_CENTROS.map(c => [c, c]), v.centro)}</label>` : ''}</div>
+    ${rotBotoes('Salvar', M.id ? '<button class="btn rt-apagar" data-act="rot-apagar-pend" style="margin-left:auto">Apagar</button>' : '')}`;
+  if (M.f === 'adiar') { const p = rotAchar('pend', M.id); return `<h3>Adiar</h3><p class="small muted">${esc(p?.titulo)}</p>
+    <div class="chips">${[[1, 'Amanhã'], [2, '+2 dias'], [7, 'Próxima semana']].map(([d, l]) => `<button class="chip" data-act="rot-adiar-rapido" data-v="${d}">${l}</button>`).join('')}</div>
+    <label class="campo">Novo prazo${rotIn('prazo', v.prazo, 'type="date"')}</label><label class="campo">Motivo <span class="rt-opc">(opcional)</span>${rotIn('motivo', v.motivo, 'maxlength="200" placeholder="Ex.: aguardando peça"')}</label>${rotBotoes('Adiar')}`; }
+  if (M.f === 'passar') { const p = rotAchar('pend', M.id), outros = rotPessoas().filter(x => x.id !== rotEu()).sort((a, b) => a.perfil.localeCompare(b.perfil) || a.nome.localeCompare(b.nome));
+    return `<h3>Passar para</h3><p class="small muted">${esc(p?.titulo)}</p>
+    <label class="radio"><input type="radio" name="rt-modo" data-rf="modo" value="pessoa" ${v.modo === 'pessoa' ? 'checked' : ''}><div><b>Uma pessoa</b><div class="small muted">Sai da sua lista e vai para a dela, com "recebida de ${esc(rotNome1(rotEu()))}".</div></div></label>
+    ${v.modo === 'pessoa' ? `<label class="campo rt-rec-campo">${rotSel('pessoa', [['', 'Escolha…'], ...outros.map(x => [x.id, x.nome + ' · ' + rotPapelTx(x)])], v.pessoa)}</label>` : ''}
+    <label class="radio"><input type="radio" name="rt-modo" data-rf="modo" value="recado" ${v.modo === 'recado' ? 'checked' : ''}><div><b>Publicar nos Recados</b><div class="small muted">Vira um recado para o público escolhido.</div></div></label>
+    ${v.modo === 'recado' ? `<label class="campo rt-rec-campo">${rotSel('para', ROT_PARA, v.para)}</label><label class="rt-check rt-rec-campo"><input type="checkbox" data-rf="baixa" ${v.baixa ? 'checked' : ''}> Dar baixa na minha lista depois de publicar</label>` : ''}
+    <label class="campo">Recado junto <span class="rt-opc">(opcional)</span>${rotIn('nota', v.nota, 'maxlength="300" placeholder="Ex.: estou de férias a partir de amanhã"')}</label>${rotBotoes('Passar')}`; }
+  if (M.f === 'vag') return `<h3>Acompanhar vagão</h3>
+    <label class="campo">Vagão${rotIn('cod', v.cod, 'placeholder="HPT 047213-5" autocapitalize="characters" autocomplete="off"')}</label>
+    <label class="campo">Por que acompanhar<textarea data-rf="motivo" maxlength="1000" class="rt-ta" placeholder="Ex.: reparo provisório na longarina, ver se segurou">${esc(v.motivo)}</textarea></label>
+    ${prog ? `<label class="campo">Centro${rotSel('centro', ROT_CENTROS.map(c => [c, c]), v.centro)}</label>` : ''}
+    <p class="small muted">Quando esse vagão aparecer num trem registrado, o aviso aparece no topo do seu app.</p>${rotBotoes('Acompanhar')}`;
+  if (M.f === 'mat') return `<h3>${M.id ? 'Editar material' : 'Novo pedido de material'}</h3>
+    <div class="linha-campos"><label class="campo">Código SAP / SV01${rotIn('cod', v.cod, 'inputmode="numeric" maxlength="40"')}</label><label class="campo">Quantidade${rotIn('qtd', v.qtd, 'type="number" min="0" step="any"')}</label><label class="campo">Unidade${rotSel('un', [['un', 'un'], ['pç', 'pç'], ['kg', 'kg'], ['m', 'm'], ['L', 'L']], v.un)}</label></div>
+    <label class="campo">Material${rotIn('descr', v.descr, 'maxlength="200" placeholder="Ex.: Sapata de freio"')}</label>
+    ${prog ? `<div class="linha-campos"><label class="campo">Origem${rotSel('origem', [['', '—'], ...ROT_CENTROS.map(c => [c, c]), ['SV01', 'SV01 (entrada)']], v.origem)}</label><label class="campo">Depósito de origem <span class="rt-opc">(opc.)</span>${rotIn('origem_dep', v.origem_dep)}</label></div>
+      <div class="linha-campos"><label class="campo">Destino${rotSel('destino', ROT_CENTROS.map(c => [c, c]), v.destino)}</label><label class="campo">Depósito de destino <span class="rt-opc">(opc.)</span>${rotIn('destino_dep', v.destino_dep)}</label></div>`
+    : `<label class="campo">De onde vem <span class="rt-opc">(opcional)</span>${rotIn('origem_dep', v.origem_dep, 'placeholder="Ex.: Almoxarifado central"')}</label>`}
+    <label class="campo">Nº da reserva / requisição <span class="rt-opc">(opcional)</span>${rotIn('reserva', v.reserva)}</label>
+    <label class="campo">Observação <span class="rt-opc">(opcional)</span>${rotIn('obs', v.obs, 'maxlength="1000" placeholder="Ex.: NF, lote, endereçamento"')}</label>
+    ${rotBotoes('Salvar', M.id ? '<button class="btn rt-apagar" data-act="rot-apagar-mat" style="margin-left:auto">Apagar</button>' : '')}`;
+  if (M.f === 'rec') return `<h3>Novo recado</h3>
+    <label class="campo">Recado<textarea data-rf="texto" maxlength="2000" class="rt-ta" placeholder="Ex.: ZTO 3 interditada das 14h às 18h">${esc(v.texto)}</textarea></label>
+    <label class="campo">Para quem${rotSel('para', ROT_PARA, v.para)}</label>
+    <label class="rt-check"><input type="checkbox" data-rf="fixo" ${v.fixo ? 'checked' : ''}> 📌 Fixar no topo</label>${rotBotoes('Publicar')}`;
+  return '';
+}
+const rotModal = (f, id, v) => { S.modal = { tipo: 'rot', f, id: id || null, v, erro: '' }; renderModal(); setTimeout(() => $('sheet')?.querySelector('input:not([type=radio]):not([type=checkbox]), textarea')?.focus(), 30); };
+function rotNovaPend(pre = {}) {
+  rotModal('pend', null, { tipo: 'tarefa', titulo: '', detalhe: '', prioridade: 'normal', prazo: rotHoje(), centro: ROT.fCentro !== 'todos' ? ROT.fCentro : 'CZTO', ...pre });
+}
+function rotSalvar() {
+  const M = S.modal, v = M.v, erro = m => { M.erro = m; renderModal(); }, agora = new Date().toISOString(), prog = ehProg();
+  if (M.f === 'pend') {
+    if (!v.titulo.trim()) return erro('Escreva o que é a pendência.');
+    if (!v.prazo) return erro('Escolha o prazo.');
+    const d = { tipo: v.tipo, titulo: v.titulo.trim().slice(0, 200), detalhe: v.detalhe.trim(), prioridade: v.prioridade, prazo: v.prazo, centro: prog ? v.centro : 'CZTO' };
+    if (M.id) { rotMudar('pend', M.id, d, 'Pendência'); toast('Pendência salva'); }
+    else { const p = { id: uuid(), dono: rotEu(), status: 'aberta', hist: [], de: null, feito_em: null, criado_em: agora, ...d }; ROT.pend.push(p);
+      rotEnv('rotina_pend', 'insert', { id: p.id, dono: p.dono, ...d }, null, 'Pendência nova'); rotGuardar(); ROT.realce = p.id; ROT.fPend = 'abertas'; ROT.fTipo = 'tudo';
+      toast(ROT.vista === 'cad' ? 'Pendência criada. Está em Pendências' : 'Pendência criada'); }
+  } else if (M.f === 'adiar') {
+    if (!v.prazo) return erro('Escolha a nova data.');
+    const p = rotAchar('pend', M.id); if (!p) return;
+    rotMudar('pend', M.id, { prazo: v.prazo, hist: [...(p.hist || []), { tipo: 'adiada', em: agora, de_prazo: p.prazo, para_prazo: v.prazo, motivo: (v.motivo || '').trim().slice(0, 200) }] }, 'Pendência adiada');
+    toast('Novo prazo: ' + rotDDMM(v.prazo));
+  } else if (M.f === 'passar') {
+    const p = rotAchar('pend', M.id); if (!p) return; const nota = (v.nota || '').trim().slice(0, 300);
+    if (v.modo === 'pessoa') {
+      if (!v.pessoa) return erro('Escolha para quem passar.');
+      enviar({ acao: 'rpc', fn: 'rotina_passar', args: { p_id: p.id, p_para: v.pessoa, p_nota: nota }, desc: 'Passar pendência' });
+      if (DEMO) { const alvo = C(v.pessoa); Object.assign(p, { dono: alvo.id, de: rotEu(), hist: [...(p.hist || []), { tipo: 'passada', em: agora, de: rotEu(), para: alvo.id, nota }] }); }
+      else ROT.pend = ROT.pend.filter(x => x.id !== p.id);
+      rotGuardar(); toast('Passada para ' + C(v.pessoa).nome);
+    } else {
+      const pz = p.status !== 'concluida' ? ` (prazo ${rotDDMM(p.prazo)})` : '';
+      const r = { id: uuid(), autor: rotEu(), para: v.para, texto: `${p.tipo === 'atencao' ? '⚠ ' : ''}${p.titulo}${pz}${p.detalhe ? '\n' + p.detalhe : ''}${nota ? '\n' + nota : ''}`.slice(0, 2000), fixo: false, criado_em: agora };
+      ROT.rec.push(r); rotEnv('rotina_rec', 'insert', { id: r.id, autor: r.autor, para: r.para, texto: r.texto, fixo: false }, null, 'Recado');
+      if (v.baixa) rotMudar('pend', p.id, { status: 'concluida', feito_em: agora, hist: [...(p.hist || []), { tipo: 'recado', em: agora, para: v.para }] }, 'Pendência publicada nos Recados');
+      rotGuardar(); toast('Publicada nos Recados para ' + rotParaTx(v.para));
+    }
+  } else if (M.f === 'vag') {
+    const k = normCod(v.cod || ''); if (!/^[A-Z]{3}\d{7}$/.test(k)) return erro('Use o formato do vagão, ex.: HPT 047213-5.');
+    const cod = `${k.slice(0, 3)} ${k.slice(3, 9)}-${k[9]}`;
+    if (ROT.vag.some(x => x.dono === rotEu() && x.ativo && normCod(x.cod) === k)) return erro('Você já acompanha esse vagão.');
+    if (!(v.motivo || '').trim()) return erro('Diga por que acompanhar.');
+    const x = { id: uuid(), dono: rotEu(), cod, motivo: v.motivo.trim(), centro: prog ? v.centro : 'CZTO', ativo: true, desde: agora, visto_em: null, fim: null };
+    ROT.vag.push(x); ROT_IDX.ref = null; rotEnv('rotina_vag', 'insert', { id: x.id, dono: x.dono, cod, motivo: x.motivo, centro: x.centro, desde: agora }, null, 'Vagão em acompanhamento');
+    rotGuardar(); ROT.realce = x.id; ROT.fVag = 'ativos'; toast('Vagão em acompanhamento');
+  } else if (M.f === 'mat') {
+    if (!(v.cod || '').trim() || !(v.descr || '').trim()) return erro('Preencha o código e o material.');
+    const q = +String(v.qtd).replace(',', '.'); if (!(q > 0)) return erro('Informe a quantidade.');
+    const d = { cod: v.cod.trim(), descr: v.descr.trim(), qtd: q, un: v.un, origem_dep: (v.origem_dep || '').trim(), reserva: (v.reserva || '').trim(), obs: (v.obs || '').trim(),
+      ...(prog ? { origem: v.origem || '', destino: v.destino || 'CZTO', destino_dep: (v.destino_dep || '').trim() } : { destino: 'CZTO' }) };
+    if (M.id) { rotMudar('mat', M.id, d, 'Material'); toast('Material salvo'); }
+    else { const m = { id: uuid(), dono: rotEu(), status: 'pedido', pedido_em: agora, transito_em: null, recebido_em: null, origem: '', destino_dep: '', ...d }; ROT.mat.push(m);
+      rotEnv('rotina_mat', 'insert', { id: m.id, dono: m.dono, pedido_em: agora, ...d }, null, 'Pedido de material'); rotGuardar(); ROT.realce = m.id; ROT.fMat = 'aberto'; toast('Pedido registrado'); }
+  } else if (M.f === 'rec') {
+    if (!(v.texto || '').trim()) return erro('Escreva o recado.');
+    const r = { id: uuid(), autor: rotEu(), para: v.para, texto: v.texto.trim(), fixo: !!v.fixo, criado_em: agora };
+    ROT.rec.push(r); rotEnv('rotina_rec', 'insert', { id: r.id, autor: r.autor, para: r.para, texto: r.texto, fixo: r.fixo }, null, 'Recado'); rotGuardar(); ROT.fRec = 'todos';
+    toast('Recado publicado para ' + rotParaTx(v.para));
+  }
+  S.modal = null; render();
+  if (ROT.realce) { const id = ROT.realce; setTimeout(() => { if (ROT.realce === id) { ROT.realce = null; if (!S.modal && !digitando()) render(true); } }, 2500); }
+}
+// ---- ações (todas com prefixo rot-) ----
+function rotAcao(a, v, el) {
+  const agora = new Date().toISOString();
+  switch (a) {
+    case 'rot-vista': rotCadSalvarJa(); ROT.vista = v; break;
+    case 'rot-f': { const [k, x] = v.split(':'); ROT[k] = x; break; }
+    case 'rot-nova-pend': rotNovaPend(); return;
+    case 'rot-editar-pend': { const p = rotAchar('pend', v); rotModal('pend', v, { tipo: p.tipo, titulo: p.titulo, detalhe: p.detalhe || '', prioridade: p.prioridade, prazo: p.prazo, centro: p.centro }); return; }
+    case 'rot-apagar-pend': if (!confirm('Apagar esta pendência? Não dá para desfazer.')) return; ROT.pend = ROT.pend.filter(x => x.id !== S.modal.id); rotEnv('rotina_pend', 'delete', undefined, S.modal.id, 'Apagar pendência'); rotGuardar(); S.modal = null; toast('Pendência apagada'); break;
+    case 'rot-concluir': rotMudar('pend', v, { status: 'concluida', feito_em: agora }, 'Pendência concluída'); toast('Pendência concluída'); break;
+    case 'rot-reabrir': rotMudar('pend', v, { status: 'aberta', feito_em: null }, 'Pendência reaberta'); toast('Pendência reaberta'); break;
+    case 'rot-andamento': rotMudar('pend', v, { status: 'andamento' }, 'Pendência em andamento'); break;
+    case 'rot-adiar': rotModal('adiar', v, { prazo: rotSomaDia(rotHoje(), 1), motivo: '' }); return;
+    case 'rot-adiar-rapido': S.modal.v.prazo = rotSomaDia(rotHoje(), +v); renderModal(); return;
+    case 'rot-passar': rotModal('passar', v, { modo: 'pessoa', pessoa: '', para: 'sup', baixa: true, nota: '' }); return;
+    case 'rot-salvar': rotSalvar(); return;
+    case 'rot-cad-ir': rotCadSalvarJa(); ROT.cadDia = v; ROT.cadMes = v.slice(0, 7); ROT.vista = 'cad'; break;
+    case 'rot-cad-passo': rotCadSalvarJa(); ROT.cadDia = rotSomaDia(ROT.cadDia, +v); ROT.cadMes = ROT.cadDia.slice(0, 7); break;
+    case 'rot-cad-mes': { const [y, m] = ROT.cadMes.split('-').map(Number), x = new Date(y, m - 1 + +v, 1); ROT.cadMes = x.getFullYear() + '-' + pad(x.getMonth() + 1); break; }
+    case 'rot-cad-pend': {
+      rotCadSalvarJa(); const ta = $('rt-cad-texto'); if (!ta) return; const val = ta.value; let t = val.slice(ta.selectionStart, ta.selectionEnd).trim();
+      if (!t) { const pos = ta.selectionStart, ini = val.lastIndexOf('\n', pos - 1) + 1, fim = val.indexOf('\n', pos); t = val.slice(ini, fim < 0 ? val.length : fim).trim(); }
+      if (!t) { toast('Escreva ou selecione uma linha primeiro'); return; }
+      rotNovaPend({ titulo: t.length > 200 ? t.slice(0, 197) + '…' : t, detalhe: t.length > 200 ? t.slice(0, 2000) : '', tipo: /aten[cç][aã]o|cuidado|risco|solto|quebrad|vazamento/i.test(t) ? 'atencao' : 'tarefa' }); return;
+    }
+    case 'rot-novo-vag': rotModal('vag', null, { cod: '', motivo: '', centro: ROT.fCentro !== 'todos' ? ROT.fCentro : 'CZTO' }); return;
+    case 'rot-ver-vag': S.home = false; S.aba[S.papel] = 'rotina'; ROT.vista = 'vag'; ROT.fVag = 'ativos'; ROT.realce = v; render(); scrollTo(0, 0);
+      setTimeout(() => { if (ROT.realce === v) { ROT.realce = null; if (!S.modal && !digitando()) render(true); } }, 2500); return;
+    case 'rot-ciente': { const x = rotAchar('vag', v); if (!x) return; const ult = rotChegadas(x).pop(); rotMudar('vag', v, { visto_em: ult ? new Date(Math.max(ult.ms, Date.now())).toISOString() : agora }, 'Ciente do vagão'); toast('Ciente registrado'); break; }
+    case 'rot-encerrar-vag': rotMudar('vag', v, { ativo: false, fim: agora }, 'Encerrar acompanhamento'); toast('Acompanhamento encerrado'); break;
+    case 'rot-reativar-vag': rotMudar('vag', v, { ativo: true, fim: null }, 'Voltar a acompanhar'); ROT.fVag = 'ativos'; ROT_IDX.ref = null; toast('Voltou para a lista'); break;
+    case 'rot-novo-mat': rotModal('mat', null, { cod: '', descr: '', qtd: '', un: 'un', origem: '', origem_dep: '', destino: ROT.fCentro !== 'todos' ? ROT.fCentro : 'CZTO', destino_dep: '', reserva: '', obs: '' }); return;
+    case 'rot-editar-mat': { const m = rotAchar('mat', v); rotModal('mat', v, { cod: m.cod, descr: m.descr, qtd: m.qtd, un: m.un, origem: m.origem, origem_dep: m.origem_dep, destino: m.destino, destino_dep: m.destino_dep, reserva: m.reserva, obs: m.obs }); return; }
+    case 'rot-apagar-mat': if (!confirm('Apagar este material? Não dá para desfazer.')) return; ROT.mat = ROT.mat.filter(x => x.id !== S.modal.id); rotEnv('rotina_mat', 'delete', undefined, S.modal.id, 'Apagar material'); rotGuardar(); S.modal = null; toast('Material apagado'); break;
+    case 'rot-avancar': { const m = rotAchar('mat', v), i = ROT_ETAPAS.findIndex(x => x[0] === m.status), [k, , c] = ROT_ETAPAS[i + 1]; rotMudar('mat', v, { status: k, [c]: agora }, 'Material'); toast(k === 'recebido' ? 'Material recebido' : 'Marcado em trânsito'); break; }
+    case 'rot-voltar-mat': { const m = rotAchar('mat', v), i = ROT_ETAPAS.findIndex(x => x[0] === m.status); rotMudar('mat', v, { status: ROT_ETAPAS[i - 1][0], [ROT_ETAPAS[i][2]]: null }, 'Material'); break; }
+    case 'rot-novo-rec': rotModal('rec', null, { texto: '', para: DB.me.perfil === 'supervisor' ? 'sup' : 'todos', fixo: false }); return;
+    case 'rot-ler': if (ROT.lidos.some(l => l.recado_id === v && l.quem === rotEu())) break; ROT.lidos.push({ recado_id: v, quem: rotEu(), quando: agora });
+      enviar({ tabela: 'rotina_lidos', acao: 'upsert', onConflict: 'recado_id,quem', ignorar: true, dados: { recado_id: v, quem: rotEu() }, desc: 'Recado lido' }); rotGuardar(); break;
+    case 'rot-ler-todos': { const nl = rotNaoLidos(); if (!nl.length) return; nl.forEach(r => ROT.lidos.push({ recado_id: r.id, quem: rotEu(), quando: agora }));
+      enviar({ tabela: 'rotina_lidos', acao: 'upsert', onConflict: 'recado_id,quem', ignorar: true, dados: nl.map(r => ({ recado_id: r.id, quem: rotEu() })), desc: 'Recados lidos' }); rotGuardar(); break; }
+    case 'rot-fixar': { const r = rotAchar('rec', v); rotMudar('rec', v, { fixo: !r.fixo }, 'Recado'); break; }
+    case 'rot-apagar-rec': if (!confirm('Apagar este recado para todos? Não dá para desfazer.')) return; ROT.rec = ROT.rec.filter(x => x.id !== v); rotEnv('rotina_rec', 'delete', undefined, v, 'Apagar recado'); rotGuardar(); toast('Recado apagado'); break;
+    default: return;
+  }
+  render();
+}
+// campos: janela (data-rf), caderno e busca do caderno. Devolve true quando tratou o evento.
+function rotInput(e) {
+  const t = e.target;
+  if (t.dataset?.rf && S.modal?.tipo === 'rot') {
+    const k = t.dataset.rf; S.modal.v[k] = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.type === 'radio' && k === 'modo') renderModal();
+    return true;
+  }
+  if (t.id === 'rt-cad-texto') {
+    const tx = t.value, tem = !!tx.trim(), dia = ROT.cadDia;
+    if (tem) ROT.cad[dia] = { texto: tx, at: new Date().toISOString() }; else delete ROT.cad[dia];
+    ROT_CAD.p = { dia, texto: tx }; clearTimeout(ROT_CAD.t); ROT_CAD.t = setTimeout(rotCadSalvarJa, 1500);
+    const s = $('rt-cad-st'); if (s) s.textContent = 'Salvando…';
+    document.querySelector(`.rt-dia[data-v="${dia}"]`)?.classList.toggle('tem', tem);
+    return true;
+  }
+  if (t.id === 'rt-cad-busca') { ROT.cadBusca = t.value; const r = $('rt-cad-res'); if (r) r.innerHTML = rotCadRes(); return true; }
+  return false;
+}
+document.addEventListener('focusout', e => { if (e.target?.id === 'rt-cad-texto') rotCadSalvarJa(); });
+// ---- demonstração: dados fictícios, tudo no aparelho ----
+function rotDemo() {
+  const eu = DB.me.id, hj = new Date(), q = (d, hm) => { const x = new Date(hj); x.setDate(x.getDate() + d); const [h, m] = hm.split(':').map(Number); x.setHours(h, m, 0, 0); return x.toISOString(); };
+  const dia = d => rotSomaDia(rotHoje(), d), P = (tipo, titulo, prioridade, prazo, x = {}) => ({ id: uuid(), dono: eu, tipo, titulo, detalhe: '', prioridade, prazo, status: 'aberta', centro: 'CZTO', de: null, hist: [], feito_em: null, criado_em: q(-3, '07:20'), ...x });
+  if (!DB.colab.some(c => c.id === 'd-prog')) DB.colab.push({ id: 'd-prog', nome: 'Ana Ribeiro', perfil: 'programador', turno: null, status: 'ativo', login: 'demo.d-prog' });
+  const tremVg = DB.trens.find(t => t.vagoes.length > 20), vgCheg = tremVg ? tremVg.vagoes[20] : 'HPT 047213-5';
+  Object.assign(ROT, { em: Date.now(), sql: true, dono: eu, vista: 'pend', cadDia: null, cadBusca: '',
+    pend: [
+      P('tarefa', 'Cobrar retorno da oficina sobre o rodeiro do HTT 061882-0', 'alta', dia(-2), { detalhe: 'Prometeram resposta na segunda. Sem retorno até agora.', criado_em: q(-4, '07:35') }),
+      P('atencao', 'Dormente solto na ZTO 3, perto do AMV 12', 'urgente', dia(0), { detalhe: 'Avisar a equipe antes de liberar a linha. Via permanente já foi acionada.', criado_em: q(0, '06:10') }),
+      P('tarefa', 'Conferir saldo do cartão da S10 antes da troca de turno', 'normal', dia(0), { status: 'andamento', criado_em: q(-1, '18:40') }),
+      P('tarefa', 'Treinar os dois técnicos novos no apontamento de fita', 'baixa', dia(5), { criado_em: q(-1, '08:15') }),
+      P('tarefa', 'Levar as sapatas devolvidas para o almoxarifado', 'normal', dia(-1), { status: 'concluida', feito_em: q(-1, '15:50') })
+    ],
+    cad: { [dataOp()]: { texto: 'Assumi às 06h. C63 na ZTO 1, equipes 1 a 3.\nDormente solto na ZTO 3 perto do AMV 12. Avisei a via permanente.\nPedir mais chaveta: armário quase vazio.\nFalar com o Marcos sobre a escala de janeiro.', at: q(0, '06:40') },
+      [rotSomaDia(dataOp(), -1)]: { texto: 'K12 atrasou 25 min por falta de equipagem.\nDevolvi as sapatas no almoxarifado às 15h50.', at: q(-1, '17:55') } },
+    vag: [
+      { id: uuid(), dono: eu, cod: vgCheg, motivo: 'Trinca na longarina com reparo provisório. Ver se segurou.', centro: 'CZTO', ativo: true, desde: q(-3, '09:15'), visto_em: null, fim: null },
+      { id: uuid(), dono: eu, cod: 'HFT 038450-7', motivo: 'Friso fino no rodeiro 2.', centro: 'CZTO', ativo: true, desde: q(-1, '14:00'), visto_em: null, fim: null }
+    ],
+    mat: [
+      { id: uuid(), dono: eu, cod: '100234', descr: 'Sapata de freio', qtd: 40, un: 'un', origem: '', origem_dep: 'Almoxarifado central', destino: 'CZTO', destino_dep: '', reserva: '4501237788', obs: '', status: 'transito', pedido_em: q(-2, '09:10'), transito_em: q(-1, '13:40'), recebido_em: null },
+      { id: uuid(), dono: eu, cod: '100877', descr: 'Chaveta', qtd: 200, un: 'un', origem: '', origem_dep: 'Almoxarifado central', destino: 'CZTO', destino_dep: '', reserva: '', obs: '', status: 'pedido', pedido_em: q(0, '07:30'), transito_em: null, recebido_em: null }
+    ],
+    rec: [
+      { id: 'demo-r1', autor: 'd-prog', para: 'todos', texto: 'A partir de segunda, a reunião de passagem de turno passa para as 7h10, na sala da programação.', fixo: true, criado_em: q(-1, '16:30') },
+      { id: 'demo-r2', autor: 'd-sup', para: 'sup', texto: 'ZTO 3 interditada hoje das 14h às 18h para manutenção da via. Usem a 1 e a 2.', fixo: false, criado_em: q(0, '06:15') }
+    ],
+    lidos: [{ recado_id: 'demo-r1', quem: 'd-sup', quando: q(-1, '17:00') }] });
+  ROT_IDX.ref = null;
 }
 
 // ---------- render geral ----------
 $('logo').innerHTML = LOGO_RUMO; $('logo-login').innerHTML = LOGO_RUMO;
 const ABAS = {
-  sup: [['turno', 'Turno'], ['novo', 'Novo trem'], ['equipes', 'Equipes'], ['tecvisao', 'Visão do técnico'], ['gestao', 'Gestão da equipe'], ['apont', 'Apontamentos'], ['histvg', 'Histórico do vagão'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
+  sup: [['turno', 'Turno'], ['rotina', 'Minha rotina'], ['novo', 'Novo trem'], ['equipes', 'Equipes'], ['tecvisao', 'Visão do técnico'], ['gestao', 'Gestão da equipe'], ['apont', 'Apontamentos'], ['histvg', 'Histórico do vagão'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   esp: [['validacao', 'Validação'], ['tecvisao', 'Visão do técnico'], ['planos', 'Planos especiais'], ['planosded', 'Planos: técnicos dedicados'], ['relplanos', 'Relatório de planos'], ['validados', 'Validados'], ['itens', 'Itens validados'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas']],
   tec: [['meu', 'Meu turno'], ['apont', 'Apontamentos'], ['notas', 'Notas Abertas SAP']],
-  prog: [['geral', 'Painel geral'], ['tv', 'Modo TV'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['planosded', 'Planos especiais: técnicos dedicados'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camvgs', 'Câmeras: vagões reincidentes'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
+  prog: [['geral', 'Painel geral'], ['rotina', 'Minha rotina'], ['tv', 'Modo TV'], ['indic', 'Indicadores'], ['temporal', 'Análise temporal'], ['atrasos', 'Análise de atrasos'], ['saida', 'Saída do pátio'], ['equipes', 'Performance equipe'], ['aderencia', 'Aderência'], ['tabela', 'Tabela operacional'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['planosded', 'Planos especiais: técnicos dedicados'], ['sugestoes', 'Sugestões do time'], ['camnovo', 'Câmeras: novo apontamento'], ['camhist', 'Câmeras: ocorrências'], ['camdash', 'Câmeras: dashboard'], ['camvgs', 'Câmeras: vagões reincidentes'], ['camtrem', 'Câmeras: trem sem inspeção'], ['camescala', 'Câmeras: escala'], ['cadastros', 'Cadastros']],
   pcm: [['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['naorev', 'Vagões não revisados'], ['materiais', 'Materiais e vagões'], ['histvg', 'Histórico do vagão'], ['vagao', 'Buscar vagão'], ['relplanos', 'Relatório de planos'], ['apont', 'Apontamentos'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos'], ['notas', 'Notas Abertas SAP'], ['notasfech', 'Notas fechadas'], ['pcmfila', 'Fila do PCM (fechar no SAP)'], ['camnovo', 'Câmeras: novo apontamento'], ['cammeus', 'Câmeras: minhas ocorrências'], ['camhist', 'Câmeras'], ['camdash', 'Câmeras: dashboard'], ['camvgs', 'Câmeras: vagões reincidentes'], ['camtrem', 'Câmeras: trem sem inspeção']],
   vis: [['tv', 'Modo TV'], ['geral', 'Painel geral'], ['indic', 'Indicadores'], ['atrasos', 'Análise de atrasos'], ['aderencia', 'Aderência'], ['freio', 'Freio isolado'], ['retidos', 'VGs retidos']],
   cam: [['camnovo', 'Novo apontamento'], ['cammeus', 'Minhas ocorrências'], ['camhist', 'Histórico'], ['camdash', 'Dashboard'], ['camvgs', 'Vagões reincidentes'], ['camtrem', 'Trem sem inspeção'], ['camescala', 'Escala']],
@@ -1974,6 +2501,7 @@ function barraProg() {
 }
 // v2.36: tela inicial depois do login: um cartão por módulo do perfil (o técnico não passa por aqui)
 const MOD_INFO = {
+  rotina: ['🗒', 'Suas pendências, caderno, vagões, materiais e recados'],
   tv: ['📺', 'Indicadores passando sozinhos na TV'],
   turno: ['🚆', 'Trens do turno e andamento da revista'], novo: ['➕', 'Registrar a chegada de um novo trem'], equipes: ['👥', 'Montar as equipes e distribuir os vagões'],
   tecvisao: ['👁', 'Ver a tela como o técnico enxerga'], gestao: ['🧑‍🔧', 'Colaboradores, afastamentos e transferências'], apont: ['📝', 'Apontamentos feitos nos vagões'],
@@ -1990,7 +2518,7 @@ const MOD_INFO = {
 function telaInicio() {
   const nome = DB.me.nome.split(' ')[0], mods = ABAS[S.papel];
   const cartoes = mods.map(([k, l]) => { const [ic, ds] = MOD_INFO[k === 'equipes' && S.papel === 'prog' ? 'equipes_perf' : k] || ['▸', '']; const dsc = k === 'equipes' && S.papel === 'prog' ? 'Performance das equipes' : ds;
-    return `<button class="mod-card" data-act="home-ir" data-v="${k}"><span class="mod-ic">${ic}</span><b>${esc(l)}</b><span class="small muted">${esc(dsc)}</span></button>`; }).join('');
+    return `<button class="mod-card" data-act="home-ir" data-v="${k}"><span class="mod-ic">${ic}</span><b>${esc(l)}${k === 'rotina' && rotAvisos() ? ` <span class="rt-n">${rotAvisos()}</span>` : ''}</b><span class="small muted">${esc(dsc)}</span></button>`; }).join('');
   return `<div class="card"><h2 style="margin:0">Olá, ${esc(nome)}!</h2><p class="muted small" style="margin:4px 0 0">Escolha o módulo que deseja abrir.</p></div><div class="mod-grid">${cartoes}</div>`;
 }
 function render(auto) {
@@ -2016,12 +2544,12 @@ function render(auto) {
   const nVal = S.papel === 'esp' ? filaValidacao().length : 0, nPlan = S.papel === 'esp' ? DB.planos.filter(p => p.status === 'feita' && (S.espFiltro === 'todos' || doMeuTurnoV(p.turno))).length : 0;
   const prontos = S.papel === 'sup' ? atuais().filter(x => x.turno === t && x.dist.length && x.dist.every(d => d.termino)).length : 0;
   // todos os perfis: lista suspensa (os avisos de pendência vão entre parênteses)
-  const avisoAba = k => { const n = k === 'sugestoes' ? SUG.lista.filter(x => x.status === 'novo').length : k === 'tarefas' ? pendTec : k === 'validacao' ? nVal : k === 'planos' ? nPlan : k === 'turno' ? prontos : 0; return n ? ` (${n})` : ''; };
+  const avisoAba = k => { const n = k === 'sugestoes' ? SUG.lista.filter(x => x.status === 'novo').length : k === 'tarefas' ? pendTec : k === 'validacao' ? nVal : k === 'planos' ? nPlan : k === 'turno' ? prontos : k === 'rotina' ? rotAvisos() : 0; return n ? ` (${n})` : ''; };
   const inicio = S.home && S.papel !== 'tec';
   const pos = lerRolagem([S.papel, aba, inicio, S.valTrem || ''].join('|'));
   $('tabs').innerHTML = inicio ? '' : (S.papel !== 'tec' ? '<button class="btn sm inicio-bt" data-act="home-voltar">🏠 Início</button>' : '') + `<label class="aba-sel"><span>Tela</span><select data-act="aba-sel" aria-label="Escolher a tela">${ABAS[S.papel].map(([k, l]) => `<option value="${k}" ${k === aba ? 'selected' : ''}>${l}${avisoAba(k)}</option>`).join('')}</select></label>`;
   $('main').className = S.papel === 'tec' ? 'estreito' : ''; document.body.classList.toggle('so-leitura', S.papel === 'vis');
-  const html = inicio ? telaInicio() : VIEWS[S.papel][aba]();
+  const html = rotFaixa(aba, inicio) + (inicio ? telaInicio() : VIEWS[S.papel][aba]());
   // v2.81: na recarga automática, tela igual não é redesenhada (não mexe na rolagem nem no que está aberto)
   if (auto === true && pos.mesma && html === $('main')._html) { indicador(); mostrarRejeitados(); return; }
   $('main').innerHTML = $('main')._html = html;
@@ -3225,7 +3753,7 @@ function renderModal() {
   if (!M) { $('sheet')._k = null; return; }
   const sh = $('sheet'), chave = [M.tipo, M.tremId || M.id, M.pos, M.passo].join('|'), mesma = sh._k === chave, y = mesma ? sh.scrollTop : 0, int = mesma ? lerInternas(sh) : [];
   sh._k = chave;
-  $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, camvag: modalCamVag, matcad: modalMatCad, matpla: modalMatPla, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
+  $('sheet').innerHTML = `<button class="fechar" data-act="fechar" aria-label="Fechar">×</button>` + ({ vagao: modalVagao, desvio: modalDesvio, colab: modalColab, naoinsp: modalNaoInsp, qtdvag: modalQtdVag, fim: modalFim, dividir: modalDividir, retro: modalRetro, editareq: modalEditarEq, sug: modalSug, addeq: modalAddEq, naorevtrem: modalNaoRevTrem, comeco: modalComeco, nuvem: modalNuvem, camev: modalCamEventos, camgrupo: modalCamGrupo, camvag: modalCamVag, matcad: modalMatCad, matpla: modalMatPla, rot: modalRot, cob: modalCobertura, foto: m => `<h3>Foto</h3>${m.url ? `<img src="${esc(m.url)}" alt="Foto do apontamento" style="width:100%;border-radius:6px">` : '<p class="muted">Carregando…</p>'}` }[M.tipo] || modalFechar)(M);
   voltarInternas(sh, int); sh.scrollTop = y;
 }
 function blocoArvore(M) {
@@ -6515,10 +7043,10 @@ function camRetorno(a, comObs = true) {   // v2.50: o campo de observação apar
 }
 
 const VIEWS = {
-  sup: { histvg: vistaHistVagao, turno: supTurno, novo: supNovo, equipes: supEquipes, tecvisao: supVisaoTec, gestao: supGestao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
+  sup: { rotina: vistaRotina, histvg: vistaHistVagao, turno: supTurno, novo: supNovo, equipes: supEquipes, tecvisao: supVisaoTec, gestao: supGestao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
   tec: { meu: tecMeu, apont: vistaApont, notas: vistaNotas },
   esp: { histvg: vistaHistVagao, planosded: vistaPlanosDed, validacao: espValidacao, tecvisao: supVisaoTec, planos: espPlanos, relplanos: espRelPlanos, validados: espValidados, itens: espItens, vagao: progVagao, apont: vistaApont, indic: vistaIndic, atrasos: progAtrasos, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech },
-  prog: { tv: vistaTV, histvg: vistaHistVagao, planosded: vistaPlanosDed, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
+  prog: { rotina: vistaRotina, tv: vistaTV, histvg: vistaHistVagao, planosded: vistaPlanosDed, sugestoes: progSugestoes, geral: progGeral, indic: vistaIndic, temporal: progTemporal, atrasos: progAtrasos, saida: spSaida, equipes: progEquipes, aderencia: progAderencia, tabela: progTabela, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem, cadastros: progCadastros },
   pcm: { histvg: vistaHistVagao, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, naorev: progNaoRev, materiais: progMateriais, vagao: progVagao, relplanos: espRelPlanos, apont: vistaApont, freio: vistaFreio, retidos: vistaRetidos, notas: vistaNotas, notasfech: vistaNotasFech, pcmfila: vistaPcmFila, camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camtrem: camTrem },
   vis: { tv: vistaTV, geral: progGeral, indic: vistaIndic, atrasos: progAtrasos, aderencia: progAderencia, freio: vistaFreio, retidos: vistaRetidos },
   cam: { camnovo: camNovo, cammeus: camMeus, camhist: camHist, camdash: camDash, camvgs: camVgs, camescala: camEscala, camtrem: camTrem },
@@ -6657,11 +7185,12 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio')) return;
   const a = el.dataset.act, v = el.dataset.v, N = S.novo, M = S.modal;
   lerCampos();
+  if (a.startsWith('rot-')) { rotAcao(a, v, el); return; }
   switch (a) {
     case 'sair': {
       if (OFFLINE && FILA.length) { toast(`Religue a nuvem antes de sair: ${FILA.length} alteração(ões) guardada(s) no aparelho`); return; }
       if ((FILA.length || REJ.length) && !confirm(`Há ${FILA.length + REJ.length} alteração(ões) ainda não enviada(s) ou não aceita(s). Se sair agora, elas se perdem. Sair mesmo assim?`)) return;
-      await sb.auth.signOut(); FILA = []; lsGravar('rzto_fila', []); REJ = []; lsGravar('rzto_rejeitados', []); mostrarRejeitados(); localStorage.removeItem('rzto_cache'); localStorage.removeItem('rzto_me'); IDB.apagar('raw'); IDB.apagar('hist'); DB.me = null; S.modal = null; $('modal').hidden = true; telaLogin(); return;
+      await sb.auth.signOut(); FILA = []; lsGravar('rzto_fila', []); REJ = []; lsGravar('rzto_rejeitados', []); mostrarRejeitados(); localStorage.removeItem('rzto_cache'); localStorage.removeItem('rzto_rot'); localStorage.removeItem('rzto_me'); IDB.apagar('raw'); IDB.apagar('hist'); DB.me = null; S.modal = null; $('modal').hidden = true; telaLogin(); return;
     }
     case 'recarregar': entrar(); return;
     case 'home-ir': S.home = false; S.supLanca = false; S.aba[S.papel] = v; if (v === 'novo' && (!S.novo || !S.novo.lidos)) S.novo = novoVazio(); render(); window.scrollTo(0, 0); return;
@@ -7514,6 +8043,7 @@ document.addEventListener('change', async e => {
   }
 });
 document.addEventListener('input', e => {
+  if (rotInput(e)) return;
   if (e.target.id === 'hvg-q') { HVG.q = e.target.value; return; }
   if (e.target.id === 'colab-q') { S.colabQ = e.target.value; const tb = $('colab-corpo'), t = (tb?.dataset.turnos || '').split(''); if (tb) { tb.innerHTML = colabLinhas(t); $('colab-n').textContent = colabContagem(t); } return; }
   if (e.target.dataset?.qd) { const q = qdDados(dataOp(), T()), p = e.target.dataset.qd.split('.'); let o = q; p.slice(0, -1).forEach(k => o = o[k]);
